@@ -245,9 +245,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
   return (
     <div
-      className={`min-h-screen text-slate-900 dark:text-slate-100 flex items-center justify-center p-4 relative overflow-hidden transition-colors duration-300 ${
-        theme === 'dark' ? 'bg-[#0B0F17] aurora-bg-dark' : 'bg-[#F8FAFC] aurora-bg-light'
-      }`}
+      className={`min-h-screen text-slate-900 dark:text-slate-100 flex items-center justify-center p-4 relative overflow-hidden transition-colors duration-300 ${theme === 'dark' ? 'bg-[#0B0F17] aurora-bg-dark' : 'bg-[#F8FAFC] aurora-bg-light'
+        }`}
     >
       {/* Background Ambient Mesh & Rich Glows */}
       <div className="fixed inset-0 bg-mesh-pattern pointer-events-none opacity-40 dark:opacity-20" />
@@ -324,7 +323,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     autoComplete="username"
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
-                    placeholder="e.g. ioc.dalisay or ioc@ccps.local"
+                    placeholder="e.g. name.lastname@pnp.gov.ph"
                     className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/80 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white dark:focus:bg-slate-950 focus:border-transparent transition-all"
                   />
                 </div>
@@ -596,15 +595,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                       {[1, 2, 3, 4].map((level) => (
                         <div
                           key={level}
-                          className={`h-1.5 flex-1 rounded-full transition-colors ${
-                            passwordStrength.score >= level
+                          className={`h-1.5 flex-1 rounded-full transition-colors ${passwordStrength.score >= level
                               ? passwordStrength.score <= 1
                                 ? 'bg-rose-500'
                                 : passwordStrength.score === 2
-                                ? 'bg-amber-500'
-                                : 'bg-emerald-500'
+                                  ? 'bg-amber-500'
+                                  : 'bg-emerald-500'
                               : 'bg-slate-200 dark:bg-slate-800'
-                          }`}
+                            }`}
                         />
                       ))}
                       <span className="text-[10px] font-mono font-bold text-slate-500 dark:text-slate-400 ml-1">
