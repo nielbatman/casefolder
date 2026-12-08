@@ -231,7 +231,13 @@ export const CaseCard: React.FC<CaseCardProps> = ({
               title={canModify ? 'Preview PDF Docket' : 'Only the uploader or an Admin can view this file'}
             >
               <Eye className="w-4 h-4" />
-              <span>{canModify ? `Preview PDF (${formatFileSize(primaryPdf.size)})` : 'Restricted PDF'}</span>
+              <span>
+                {canModify
+                  ? record.pdf_attachments.length > 1
+                    ? `Preview PDFs (${record.pdf_attachments.length} files)`
+                    : `Preview PDF (${formatFileSize(primaryPdf.size)})`
+                  : 'Restricted PDF'}
+              </span>
             </button>
           ) : (
             <span className="text-xs text-slate-400 italic py-1">No attachments</span>

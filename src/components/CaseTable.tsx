@@ -309,15 +309,24 @@ export const CaseTable: React.FC<CaseTableProps> = ({
                       type="button"
                       disabled={!canModify}
                       onClick={() => canModify && onViewPdf(record)}
-                      className={`p-1.5 rounded-xl border transition-all shadow-xs ${
+                      className={`relative p-1.5 rounded-xl border transition-all shadow-xs ${
                         canModify
                           ? 'bg-blue-50 text-blue-600 border-blue-200/90 hover:bg-blue-600 hover:text-white dark:bg-blue-950/60 dark:text-blue-400 dark:border-blue-800 dark:hover:bg-blue-600 dark:hover:text-white hover:shadow-md hover:scale-105 cursor-pointer active:scale-95'
                           : 'bg-slate-100 text-slate-400 border-slate-200 dark:bg-slate-800/60 dark:text-slate-600 dark:border-slate-800 opacity-45 cursor-not-allowed'
                       }`}
-                      title={canModify ? 'Open PDF Docket Viewer' : 'Only the uploader or an Admin can view this file'}
+                      title={
+                        canModify
+                          ? `Open PDF Docket Viewer (${record.pdf_attachments?.length || 1} file${(record.pdf_attachments?.length || 1) > 1 ? 's' : ''})`
+                          : 'Only the uploader or an Admin can view this file'
+                      }
                       aria-label="View PDF Docket"
                     >
                       <Eye className="w-4 h-4" />
+                      {(record.pdf_attachments?.length || 0) > 1 && (
+                        <span className="absolute -top-1.5 -right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-blue-600 text-white text-[9px] font-mono font-bold flex items-center justify-center shadow-xs">
+                          {record.pdf_attachments.length}
+                        </span>
+                      )}
                     </button>
 
                     {/* Export Single Case Docket */}

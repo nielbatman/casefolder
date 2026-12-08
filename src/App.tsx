@@ -744,6 +744,7 @@ export const App: React.FC = () => {
           await refreshSecurityState();
         }}
         onNotify={showToast}
+        onLogout={handleLogout}
       />
 
       {/* Stackable Animated Toast Container */}

@@ -49,6 +49,17 @@ export const CCPS_IOC_ROSTER = [
   'Others',
 ] as const;
 
+const ATTACHMENT_DOCUMENT_TYPES: NonNullable<PdfAttachment['document_type']>[] = [
+  'General Case Folder',
+  'Progress Report',
+  'Spot Report',
+  'IRF Blotter',
+  'Sworn Statement',
+  'Booking Sheet',
+  'Evidence Inventory',
+  'Inquest Transmittal',
+];
+
 export interface IocFormEntry {
   id: string;
   selectedIoc: string;
@@ -257,7 +268,9 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
 
     try {
       const added: PdfAttachment[] = [];
-      for (const file of files) {
+      const hasExistingFiles = existingAttachments.length + newAttachments.length > 0;
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
         if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
           throw new Error(`"${file.name}" is not a valid PDF file.`);
         }
@@ -266,6 +279,8 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
         }
 
         const attachment = await CaseService.processUploadedPdf(file, caseId || 'CCPS-TEMP');
+        attachment.document_type =
+          hasExistingFiles || isEditing || i > 0 ? 'Progress Report' : 'General Case Folder';
         added.push(attachment);
       }
 
@@ -317,6 +332,22 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
 
   const handleRemoveNewAttachment = (attId: string) => {
     setNewAttachments((prev) => prev.filter((a) => a.id !== attId));
+  };
+
+  const handleUpdateAttachmentType = (
+    attId: string,
+    isExisting: boolean,
+    docType: NonNullable<PdfAttachment['document_type']>
+  ) => {
+    if (isExisting) {
+      setExistingAttachments((prev) =>
+        prev.map((a) => (a.id === attId ? { ...a, document_type: docType } : a))
+      );
+    } else {
+      setNewAttachments((prev) =>
+        prev.map((a) => (a.id === attId ? { ...a, document_type: docType } : a))
+      );
+    }
   };
 
   const validateForm = () => {
@@ -711,10 +742,19 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
 
           {/* Row 7: PDF Attachment Drag & Drop Dropzone */}
           <div className="pt-1">
-            <div className="mb-2">
+            <div className="mb-2 flex items-center justify-between gap-2">
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
                 PDF Case Folder Attachment <span className="text-slate-400 font-normal lowercase">(optional - auto-generated if empty)</span>
               </label>
+              <button
+                type="button"
+                disabled={isProcessingPdf}
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-dashed border-blue-400 dark:border-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/50 text-blue-600 dark:text-blue-400 text-xs font-semibold transition-colors cursor-pointer active:scale-95 disabled:opacity-50 shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add File</span>
+              </button>
             </div>
 
             {/* Dropzone container */}
@@ -781,7 +821,7 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
                 {existingAttachments.map((att) => (
                   <div
                     key={att.id}
-                    className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800"
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <FileText className="w-4 h-4 text-blue-600 dark:text-blue-400 flex-shrink-0" />
@@ -792,41 +832,91 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
                         </p>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveExistingAttachment(att.id)}
-                      className="p-1.5 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                      title="Remove attachment"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
+                      <select
+                        value={att.document_type || 'General Case Folder'}
+                        onChange={(e) =>
+                          handleUpdateAttachmentType(
+                            att.id,
+                            true,
+                            e.target.value as NonNullable<PdfAttachment['document_type']>
+                          )
+                        }
+                        aria-label="Document type"
+                        className="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                      >
+                        {ATTACHMENT_DOCUMENT_TYPES.map((docType) => (
+                          <option key={docType} value={docType}>
+                            {docType}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveExistingAttachment(att.id)}
+                        className="p-1.5 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                        title="Remove attachment"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
                 ))}
 
                 {newAttachments.map((att) => (
                   <div
                     key={att.id}
-                    className="flex items-center justify-between p-3 rounded-xl bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-600/30"
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-xl bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-600/30"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <FileText className="w-4 h-4 text-blue-600 dark:text-blue-400 flex-shrink-0" />
                       <div className="min-w-0">
                         <p className="text-xs font-medium text-blue-900 dark:text-blue-200 truncate">{att.name}</p>
                         <p className="text-[10px] font-mono text-blue-600 dark:text-blue-400/80">
-                          {formatFileSize(att.size)} • Ready to upload
+                          {formatFileSize(att.size)} • Ready to save
                         </p>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveNewAttachment(att.id)}
-                      className="p-1.5 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                      title="Remove attachment"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
+                      <select
+                        value={att.document_type || 'Progress Report'}
+                        onChange={(e) =>
+                          handleUpdateAttachmentType(
+                            att.id,
+                            false,
+                            e.target.value as NonNullable<PdfAttachment['document_type']>
+                          )
+                        }
+                        aria-label="Document type"
+                        className="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-blue-200 dark:border-blue-700 text-[11px] font-semibold text-blue-900 dark:text-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                      >
+                        {ATTACHMENT_DOCUMENT_TYPES.map((docType) => (
+                          <option key={docType} value={docType}>
+                            {docType}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveNewAttachment(att.id)}
+                        className="p-1.5 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                        title="Remove attachment"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
                 ))}
+
+                <button
+                  type="button"
+                  disabled={isProcessingPdf}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-blue-500 hover:text-blue-600 dark:hover:border-blue-400 dark:hover:text-blue-400 text-slate-600 dark:text-slate-300 text-xs font-semibold transition-colors cursor-pointer active:scale-95 disabled:opacity-50"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add File (Progress / Exhibit PDF)</span>
+                </button>
               </div>
             )}
           </div>

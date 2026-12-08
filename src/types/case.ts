@@ -11,7 +11,15 @@ export interface PdfAttachment {
   storage_path?: string;
   page_count?: number;
   mime_type?: string;
-  document_type?: 'Spot Report' | 'IRF Blotter' | 'Sworn Statement' | 'Booking Sheet' | 'Evidence Inventory' | 'Inquest Transmittal' | 'General Case Folder';
+  document_type?:
+    | 'General Case Folder'
+    | 'Progress Report'
+    | 'Spot Report'
+    | 'IRF Blotter'
+    | 'Sworn Statement'
+    | 'Booking Sheet'
+    | 'Evidence Inventory'
+    | 'Inquest Transmittal';
 }
 
 export interface CaseRecord {

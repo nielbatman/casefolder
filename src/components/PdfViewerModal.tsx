@@ -34,7 +34,8 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
   const [resolvedUrl, setResolvedUrl] = useState<string>('');
 
   const attachments = caseRecord?.pdf_attachments || [];
-  const currentAttachment: PdfAttachment | undefined = attachments[activeAttachmentIndex] || attachments[0];
+  const safeIndex = activeAttachmentIndex < attachments.length ? activeAttachmentIndex : 0;
+  const currentAttachment: PdfAttachment | undefined = attachments[safeIndex] || attachments[0];
 
   useEffect(() => {
     if (!isOpen || !currentAttachment) {
@@ -114,6 +115,14 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
                 </span>
               </div>
               <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-2 mt-0.5">
+                {currentAttachment?.document_type && (
+                  <>
+                    <span className="font-semibold text-blue-600 dark:text-blue-400">
+                      {currentAttachment.document_type}
+                    </span>
+                    <span>•</span>
+                  </>
+                )}
                 <span>{currentAttachment ? formatFileSize(currentAttachment.size) : '0 KB'}</span>
                 <span>•</span>
                 <span>IOC: {caseRecord.ioc_name}</span>
@@ -195,13 +204,24 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
                 key={att.id || idx}
                 onClick={() => setActiveAttachmentIndex(idx)}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
-                  idx === activeAttachmentIndex
+                  idx === safeIndex
                     ? 'bg-blue-600 text-white shadow-sm font-semibold'
                     : 'bg-white text-slate-700 hover:bg-slate-200/80 border border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:hover:text-slate-200 dark:border-transparent'
                 }`}
               >
                 <FileText className="w-3.5 h-3.5" />
                 <span className="truncate max-w-[140px]">{att.name}</span>
+                {att.document_type && att.document_type !== 'General Case Folder' && (
+                  <span
+                    className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${
+                      idx === safeIndex
+                        ? 'bg-white/20 text-white'
+                        : 'bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300'
+                    }`}
+                  >
+                    {att.document_type}
+                  </span>
+                )}
               </button>
             ))}
           </div>
