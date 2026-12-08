@@ -22,10 +22,12 @@ import { CaseFormModal } from './components/CaseFormModal';
 import { PdfViewerModal } from './components/PdfViewerModal';
 import { DeleteModal } from './components/DeleteModal';
 import { SupabaseModal } from './components/SupabaseModal';
+import { AccountSecurityModal } from './components/AccountSecurityModal';
 import { ToastContainer } from './components/Toast';
 import { LoginPage } from './components/LoginPage';
 import { Footer } from './components/Footer';
 import { supabase } from './lib/supabase';
+import { AuthService, type AuthSecurityState } from './services/authService';
 import {
   Plus,
   FolderKanban,
@@ -35,9 +37,11 @@ import {
 } from 'lucide-react';
 
 export const App: React.FC = () => {
-  // Auth State
-  const [currentUserEmail, setCurrentUserEmail] = useState<string | null>(null);
+  // Auth State (requires verified Supabase session + Google Authenticator AAL2 + personal password)
+  const [securityState, setSecurityState] = useState<AuthSecurityState | null>(null);
   const [isAuthChecking, setIsAuthChecking] = useState<boolean>(true);
+  const isAuthenticated = Boolean(securityState?.isFullyAuthenticated);
+  const currentUserEmail = securityState?.user?.email || null;
 
   // Cases State
   const [cases, setCases] = useState<CaseRecord[]>([]);
@@ -64,6 +68,7 @@ export const App: React.FC = () => {
   const [deleteTarget, setDeleteTarget] = useState<CaseRecord | null>(null);
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false);
   const [isSupabaseModalOpen, setIsSupabaseModalOpen] = useState(false);
+  const [isSecurityModalOpen, setIsSecurityModalOpen] = useState(false);
 
   // Theme State (defaults to light mode)
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
@@ -86,52 +91,77 @@ export const App: React.FC = () => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  // Supabase Auth Session listener
+  const refreshSecurityState = useCallback(async () => {
+    const state = await AuthService.getAuthSecurityState();
+    setSecurityState(state);
+    return state;
+  }, []);
+
+  // Supabase Auth & MFA Session listener (no localStorage auth bypass)
   useEffect(() => {
+    let isMounted = true;
+    localStorage.removeItem('ccps_station_user_email');
+
     const checkSession = async () => {
       try {
-        const { data } = await supabase.auth.getSession();
-        if (data && data.session && data.session.user) {
-          setCurrentUserEmail(data.session.user.email || 'IOC Operative');
-        } else {
-          const localUser = localStorage.getItem('ccps_station_user_email');
-          if (localUser) {
-            setCurrentUserEmail(localUser);
-          }
+        const state = await AuthService.getAuthSecurityState();
+        if (isMounted) {
+          setSecurityState(state);
         }
       } catch (err) {
         console.warn('Session check error:', err);
+        if (isMounted) {
+          setSecurityState(null);
+        }
       } finally {
-        setIsAuthChecking(false);
+        if (isMounted) {
+          setIsAuthChecking(false);
+        }
       }
     };
 
     checkSession();
 
     const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session?.user) {
-        setCurrentUserEmail(session.user.email || 'IOC Operative');
-      } else {
-        const localUser = localStorage.getItem('ccps_station_user_email');
-        if (!localUser) {
-          setCurrentUserEmail(null);
-        }
-      }
+      setTimeout(() => {
+        if (!isMounted) return;
+        AuthService.getAuthSecurityState(session)
+          .then((state) => {
+            if (isMounted) {
+              setSecurityState(state);
+              if (!state.isFullyAuthenticated) {
+                setCases([]);
+              }
+            }
+          })
+          .catch(() => {
+            if (isMounted) {
+              setSecurityState(null);
+              setCases([]);
+            }
+          });
+      }, 0);
     });
 
     return () => {
+      isMounted = false;
       authListener?.subscription?.unsubscribe();
     };
   }, []);
 
   const handleLogout = async () => {
     try {
-      await supabase.auth.signOut();
+      await AuthService.signOut();
     } catch {
       // ignore
     }
     localStorage.removeItem('ccps_station_user_email');
-    setCurrentUserEmail(null);
+    if (isCloudConnected) {
+      localStorage.removeItem('ccps_caloocan_case_dossiers_v2');
+    }
+    setIsSecurityModalOpen(false);
+    setSecurityState(null);
+    setCases([]);
     showToast('Signed Out', 'You have been signed out of the CCPS Terminal.', 'info');
   };
 
@@ -158,6 +188,10 @@ export const App: React.FC = () => {
   }, [showToast]);
 
   useEffect(() => {
+    if (!isAuthenticated) {
+      return;
+    }
+
     loadCases();
 
     // Cross-device Realtime Sync: reload docket automatically when any device creates or edits a case
@@ -168,7 +202,7 @@ export const App: React.FC = () => {
     return () => {
       unsubscribe();
     };
-  }, [loadCases]);
+  }, [isAuthenticated, loadCases]);
 
   // Theme Toggle Effect with LocalStorage persistence
   useEffect(() => {
@@ -187,8 +221,10 @@ export const App: React.FC = () => {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   };
 
-  // Keyboard shortcut: Press 'N' to open new CCPS case docket
+  // Keyboard shortcut: Press 'N' to open new CCPS case docket (only when authenticated)
   useEffect(() => {
+    if (!isAuthenticated) return;
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) {
         return;
@@ -205,7 +241,7 @@ export const App: React.FC = () => {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [isAuthenticated]);
 
   // CRUD Operations Handlers
   const handleCreateOrUpdateCase = async (
@@ -243,6 +279,46 @@ export const App: React.FC = () => {
     }
   };
 
+  const canAccessCaseRecord = (c: CaseRecord) =>
+    Boolean(securityState?.isAdmin || (securityState?.user?.id && c.created_by === securityState.user.id));
+
+  const handleViewPdfRequest = (c: CaseRecord) => {
+    if (!canAccessCaseRecord(c)) {
+      showToast(
+        'Permission Denied',
+        'Only the user who uploaded this case folder or an Admin can view its PDF.',
+        'error'
+      );
+      return;
+    }
+    setViewingPdfRecord(c);
+  };
+
+  const handleEditRequest = (c: CaseRecord) => {
+    if (!canAccessCaseRecord(c)) {
+      showToast(
+        'Permission Denied',
+        'Only the user who uploaded this case folder or an Admin can edit it.',
+        'error'
+      );
+      return;
+    }
+    setEditingRecord(c);
+    setIsFormOpen(true);
+  };
+
+  const handleDeleteRequest = (c: CaseRecord) => {
+    if (!canAccessCaseRecord(c)) {
+      showToast(
+        'Permission Denied',
+        'Only the user who uploaded this case folder or an Admin can delete it.',
+        'error'
+      );
+      return;
+    }
+    setDeleteTarget(c);
+  };
+
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
 
@@ -275,6 +351,14 @@ export const App: React.FC = () => {
 
   // Download single case folder uploaded PDF
   const handleExportCase = async (c: CaseRecord) => {
+    if (!canAccessCaseRecord(c)) {
+      showToast(
+        'Permission Denied',
+        'Only the user who uploaded this case folder or an Admin can download its PDF.',
+        'error'
+      );
+      return;
+    }
     const ok = await exportSingleCaseDocket(c);
     if (ok) {
       showToast('PDF Docket Downloaded', `Downloaded PDF Case Folder for ${c.case_id}.`, 'success');
@@ -371,17 +455,21 @@ export const App: React.FC = () => {
     );
   }
 
-  // Login Gate if not authenticated
-  if (!currentUserEmail) {
+  // Login & MFA Gate if not fully authenticated (AAL2 + password changed)
+  if (!isAuthenticated || !securityState) {
     return (
       <>
         <LoginPage
           theme={theme}
           onToggleTheme={toggleTheme}
-          onLoginSuccess={(email) => {
-            localStorage.setItem('ccps_station_user_email', email);
-            setCurrentUserEmail(email);
-            showToast('Access Granted', `Welcome to CCPS Terminal, ${email}.`, 'success');
+          initialSecurityState={securityState}
+          onLoginSuccess={(verifiedState) => {
+            setSecurityState(verifiedState);
+            showToast(
+              'Access Granted',
+              `Welcome to CCPS Terminal, ${verifiedState.displayName}.`,
+              'success'
+            );
           }}
         />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
@@ -407,12 +495,14 @@ export const App: React.FC = () => {
           setIsFormOpen(true);
         }}
         onOpenSupabaseModal={() => setIsSupabaseModalOpen(true)}
+        onOpenSecurityModal={() => setIsSecurityModalOpen(true)}
         onResetData={handleResetData}
         isCloudConnected={isCloudConnected}
         theme={theme}
         onToggleTheme={toggleTheme}
         totalCases={cases.length}
-        userEmail={currentUserEmail}
+        userEmail={securityState.username || currentUserEmail}
+        isAdmin={securityState.isAdmin}
         onLogout={handleLogout}
       />
 
@@ -509,16 +599,15 @@ export const App: React.FC = () => {
           <div className="hidden sm:block">
             <CaseTable
               cases={paginatedCases}
-              onViewPdf={(c) => setViewingPdfRecord(c)}
-              onEditCase={(c) => {
-                setEditingRecord(c);
-                setIsFormOpen(true);
-              }}
-              onDeleteCase={(c) => setDeleteTarget(c)}
+              onViewPdf={handleViewPdfRequest}
+              onEditCase={handleEditRequest}
+              onDeleteCase={handleDeleteRequest}
               onExportCase={handleExportCase}
               sortField={sortField}
               sortOrder={sortOrder}
               onSort={handleSort}
+              currentUserId={securityState.user?.id}
+              isAdmin={securityState.isAdmin}
             />
           </div>
         ) : null}
@@ -528,13 +617,12 @@ export const App: React.FC = () => {
           <div className={viewMode === 'table' ? 'sm:hidden' : ''}>
             <CaseGrid
               cases={paginatedCases}
-              onViewPdf={(c) => setViewingPdfRecord(c)}
-              onEditCase={(c) => {
-                setEditingRecord(c);
-                setIsFormOpen(true);
-              }}
-              onDeleteCase={(c) => setDeleteTarget(c)}
+              onViewPdf={handleViewPdfRequest}
+              onEditCase={handleEditRequest}
+              onDeleteCase={handleDeleteRequest}
               onExportCase={handleExportCase}
+              currentUserId={securityState.user?.id}
+              isAdmin={securityState.isAdmin}
             />
           </div>
         )}
@@ -645,6 +733,17 @@ export const App: React.FC = () => {
         isCloudConnected={isCloudConnected}
         onRecheckConnection={loadCases}
         onSeedSampleData={handleResetData}
+      />
+
+      {/* Account & Security Modal (Change Password & Google Authenticator) */}
+      <AccountSecurityModal
+        isOpen={isSecurityModalOpen}
+        onClose={() => setIsSecurityModalOpen(false)}
+        securityState={securityState}
+        onSecurityUpdated={async () => {
+          await refreshSecurityState();
+        }}
+        onNotify={showToast}
       />
 
       {/* Stackable Animated Toast Container */}

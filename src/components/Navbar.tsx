@@ -4,6 +4,7 @@ import {
   BadgeCheck,
   LogOut,
   UserCheck,
+  ShieldCheck,
   Sun,
   Moon
 } from 'lucide-react';
@@ -11,20 +12,24 @@ import {
 interface NavbarProps {
   onNewCase: () => void;
   onOpenSupabaseModal: () => void;
+  onOpenSecurityModal?: () => void;
   onResetData: () => void;
   isCloudConnected: boolean;
   theme: 'dark' | 'light';
   onToggleTheme: () => void;
   totalCases: number;
   userEmail?: string | null;
+  isAdmin?: boolean;
   onLogout?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
   onNewCase,
+  onOpenSecurityModal,
   theme,
   onToggleTheme,
   userEmail,
+  isAdmin = false,
   onLogout,
 }) => {
   return (
@@ -61,14 +66,25 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Right Action Tools */}
           <div className="flex items-center gap-2 sm:gap-2.5">
-            {/* User Account / Sign Out */}
+            {/* User Account & Security Settings */}
             {userEmail && (
-              <div className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 font-semibold shadow-xs">
-                <UserCheck className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                <span className="font-mono text-[11px] text-slate-700 dark:text-slate-300 max-w-[140px] truncate" title={userEmail}>
+              <button
+                type="button"
+                onClick={onOpenSecurityModal}
+                title="Account & Security (Change Password / Google Authenticator)"
+                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-xl bg-slate-100/90 hover:bg-slate-200/80 dark:bg-slate-900/90 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 font-semibold shadow-xs transition-colors cursor-pointer"
+              >
+                <ShieldCheck className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span className="hidden md:inline font-mono text-[11px] text-slate-700 dark:text-slate-300 max-w-[140px] truncate" title={userEmail}>
                   {userEmail}
                 </span>
-              </div>
+                {isAdmin && (
+                  <span className="text-[9px] font-mono font-extrabold uppercase px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 dark:bg-amber-950/80 dark:text-amber-300 dark:border-amber-700">
+                    ADMIN
+                  </span>
+                )}
+                <UserCheck className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 hidden md:inline shrink-0" />
+              </button>
             )}
 
             {/* Theme Toggle Button (Light / Dark) */}

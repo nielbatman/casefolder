@@ -28,6 +28,8 @@ interface CaseTableProps {
   sortOrder: SortOrder;
   onSort: (field: SortField) => void;
   isTrashView?: boolean;
+  currentUserId?: string | null;
+  isAdmin?: boolean;
 }
 
 export const CaseTable: React.FC<CaseTableProps> = ({
@@ -39,7 +41,11 @@ export const CaseTable: React.FC<CaseTableProps> = ({
   sortField,
   sortOrder,
   onSort,
+  currentUserId,
+  isAdmin = false,
 }) => {
+  const canModifyRecord = (record: CaseRecord) =>
+    Boolean(isAdmin || (currentUserId && record.created_by === currentUserId));
   const getStatusBadge = (status: CaseStatus) => {
     switch (status) {
       case 'Under Investigation':
@@ -199,7 +205,10 @@ export const CaseTable: React.FC<CaseTableProps> = ({
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-            {cases.map((record) => (
+            {cases.map((record) => {
+              const canModify = canModifyRecord(record);
+              const isOwn = Boolean(currentUserId && record.created_by === currentUserId);
+              return (
               <tr
                 key={record.id}
                 className="hover:bg-blue-50/50 dark:hover:bg-slate-800/50 transition-colors group"
@@ -278,6 +287,11 @@ export const CaseTable: React.FC<CaseTableProps> = ({
                       <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
                         {record.ioc_name.includes(',') ? 'CCPS Investigators' : 'CCPS Investigator'}
                       </span>
+                      {(record.created_by_email || isOwn) && (
+                        <span className="block text-[10px] font-mono text-slate-400 dark:text-slate-500 truncate max-w-[170px]" title={record.created_by_email || ''}>
+                          {isOwn ? 'Uploaded by: You' : `By: ${record.created_by_email?.split('@')[0]}`}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </td>
@@ -292,9 +306,15 @@ export const CaseTable: React.FC<CaseTableProps> = ({
                   <div className="flex items-center justify-center gap-1.5">
                     {/* View PDF */}
                     <button
-                      onClick={() => onViewPdf(record)}
-                      className="p-1.5 rounded-xl bg-blue-50 text-blue-600 border border-blue-200/90 hover:bg-blue-600 hover:text-white dark:bg-blue-950/60 dark:text-blue-400 dark:border-blue-800 dark:hover:bg-blue-600 dark:hover:text-white transition-all shadow-xs hover:shadow-md hover:scale-105 cursor-pointer active:scale-95"
-                      title="Open PDF Docket Viewer"
+                      type="button"
+                      disabled={!canModify}
+                      onClick={() => canModify && onViewPdf(record)}
+                      className={`p-1.5 rounded-xl border transition-all shadow-xs ${
+                        canModify
+                          ? 'bg-blue-50 text-blue-600 border-blue-200/90 hover:bg-blue-600 hover:text-white dark:bg-blue-950/60 dark:text-blue-400 dark:border-blue-800 dark:hover:bg-blue-600 dark:hover:text-white hover:shadow-md hover:scale-105 cursor-pointer active:scale-95'
+                          : 'bg-slate-100 text-slate-400 border-slate-200 dark:bg-slate-800/60 dark:text-slate-600 dark:border-slate-800 opacity-45 cursor-not-allowed'
+                      }`}
+                      title={canModify ? 'Open PDF Docket Viewer' : 'Only the uploader or an Admin can view this file'}
                       aria-label="View PDF Docket"
                     >
                       <Eye className="w-4 h-4" />
@@ -302,14 +322,22 @@ export const CaseTable: React.FC<CaseTableProps> = ({
 
                     {/* Export Single Case Docket */}
                     <button
+                      type="button"
+                      disabled={!canModify}
                       onClick={() => {
-                        exportSingleCaseDocket(record);
+                        if (!canModify) return;
                         if (typeof onExportCase === 'function') {
-                          try { onExportCase(record); } catch { /* ignore */ }
+                          onExportCase(record);
+                        } else {
+                          exportSingleCaseDocket(record);
                         }
                       }}
-                      className="p-1.5 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200/90 hover:bg-emerald-600 hover:text-white dark:bg-emerald-950/60 dark:text-emerald-400 dark:border-emerald-800 dark:hover:bg-emerald-600 dark:hover:text-white transition-all shadow-xs hover:shadow-md hover:scale-105 cursor-pointer active:scale-95"
-                      title="Download Uploaded PDF Case Folder"
+                      className={`p-1.5 rounded-xl border transition-all shadow-xs ${
+                        canModify
+                          ? 'bg-emerald-50 text-emerald-600 border-emerald-200/90 hover:bg-emerald-600 hover:text-white dark:bg-emerald-950/60 dark:text-emerald-400 dark:border-emerald-800 dark:hover:bg-emerald-600 dark:hover:text-white hover:shadow-md hover:scale-105 cursor-pointer active:scale-95'
+                          : 'bg-slate-100 text-slate-400 border-slate-200 dark:bg-slate-800/60 dark:text-slate-600 dark:border-slate-800 opacity-45 cursor-not-allowed'
+                      }`}
+                      title={canModify ? 'Download Uploaded PDF Case Folder' : 'Only the uploader or an Admin can download this file'}
                       aria-label="Download Case PDF"
                     >
                       <Download className="w-4 h-4" />
@@ -317,9 +345,15 @@ export const CaseTable: React.FC<CaseTableProps> = ({
 
                     {/* Edit */}
                     <button
-                      onClick={() => onEditCase(record)}
-                      className="p-1.5 rounded-xl bg-amber-50 text-amber-700 border border-amber-200/90 hover:bg-amber-500 hover:text-white dark:bg-amber-950/60 dark:text-amber-400 dark:border-amber-800 dark:hover:bg-amber-500 dark:hover:text-white transition-all shadow-xs hover:shadow-md hover:scale-105 cursor-pointer active:scale-95"
-                      title="Edit Case Docket"
+                      type="button"
+                      disabled={!canModify}
+                      onClick={() => canModify && onEditCase(record)}
+                      className={`p-1.5 rounded-xl border transition-all shadow-xs ${
+                        canModify
+                          ? 'bg-amber-50 text-amber-700 border-amber-200/90 hover:bg-amber-500 hover:text-white dark:bg-amber-950/60 dark:text-amber-400 dark:border-amber-800 dark:hover:bg-amber-500 dark:hover:text-white hover:shadow-md hover:scale-105 cursor-pointer active:scale-95'
+                          : 'bg-slate-100 text-slate-400 border-slate-200 dark:bg-slate-800/60 dark:text-slate-600 dark:border-slate-800 opacity-45 cursor-not-allowed'
+                      }`}
+                      title={canModify ? 'Edit Case Docket' : 'Only the uploader or an Admin can edit this case'}
                       aria-label="Edit Case"
                     >
                       <Edit3 className="w-4 h-4" />
@@ -327,9 +361,15 @@ export const CaseTable: React.FC<CaseTableProps> = ({
 
                     {/* Delete */}
                     <button
-                      onClick={() => onDeleteCase(record)}
-                      className="p-1.5 rounded-xl bg-rose-50 text-rose-600 border border-rose-200/90 hover:bg-rose-600 hover:text-white dark:bg-rose-950/60 dark:text-rose-400 dark:border-rose-800 dark:hover:bg-rose-600 dark:hover:text-white transition-all shadow-xs hover:shadow-md hover:scale-105 cursor-pointer active:scale-95"
-                      title="Delete Case Folder"
+                      type="button"
+                      disabled={!canModify}
+                      onClick={() => canModify && onDeleteCase(record)}
+                      className={`p-1.5 rounded-xl border transition-all shadow-xs ${
+                        canModify
+                          ? 'bg-rose-50 text-rose-600 border-rose-200/90 hover:bg-rose-600 hover:text-white dark:bg-rose-950/60 dark:text-rose-400 dark:border-rose-800 dark:hover:bg-rose-600 dark:hover:text-white hover:shadow-md hover:scale-105 cursor-pointer active:scale-95'
+                          : 'bg-slate-100 text-slate-400 border-slate-200 dark:bg-slate-800/60 dark:text-slate-600 dark:border-slate-800 opacity-45 cursor-not-allowed'
+                      }`}
+                      title={canModify ? 'Delete Case Folder' : 'Only the uploader or an Admin can delete this case'}
                       aria-label="Delete Case"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -338,7 +378,8 @@ export const CaseTable: React.FC<CaseTableProps> = ({
                 </td>
 
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
       </div>

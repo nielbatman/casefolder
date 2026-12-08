@@ -35,6 +35,8 @@ export interface CaseRecord {
   prosecutor_docket_no?: string; // e.g., 'IS-CC-2026-0812' (Office of the City Prosecutor - Caloocan City)
   summary?: string;
   pdf_attachments: PdfAttachment[];
+  created_by?: string | null;
+  created_by_email?: string | null;
   created_at: string;
   updated_at: string;
   deleted_at?: string | null; // For soft-delete

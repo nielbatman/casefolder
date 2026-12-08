@@ -1,5 +1,6 @@
 import type { CaseRecord } from '../types/case';
 import { generateOfficialCasePdf } from './pdfGenerator';
+import { CaseService } from '../services/caseService';
 
 /**
  * Downloads the actual uploaded PDF case folder (or generates the official PDF docket)
@@ -17,7 +18,7 @@ export async function downloadCaseFolderPdf(caseRecord: CaseRecord): Promise<boo
     }
 
     if (attachment && attachment.url) {
-      const url = attachment.url;
+      const url = await CaseService.resolveAttachmentUrl(attachment);
 
       // 1. If it's a blob: or data: URL, download directly via a link
       if (url.startsWith('blob:') || url.startsWith('data:')) {

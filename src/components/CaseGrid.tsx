@@ -23,6 +23,8 @@ interface CaseCardProps {
   onExportCase?: (caseRecord: CaseRecord) => void;
   onRestoreCase?: (caseRecord: CaseRecord) => void;
   isTrashView?: boolean;
+  canModify: boolean;
+  isOwn: boolean;
 }
 
 export const CaseCard: React.FC<CaseCardProps> = ({
@@ -31,16 +33,19 @@ export const CaseCard: React.FC<CaseCardProps> = ({
   onEditCase,
   onDeleteCase,
   onExportCase,
+  canModify,
+  isOwn,
 }) => {
   const [touchStartX, setTouchStartX] = useState<number | null>(null);
   const [swipeOffset, setSwipeOffset] = useState<number>(0);
 
   const handleTouchStart = (e: React.TouchEvent) => {
+    if (!canModify) return;
     setTouchStartX(e.touches[0].clientX);
   };
 
   const handleTouchMove = (e: React.TouchEvent) => {
-    if (touchStartX === null) return;
+    if (!canModify || touchStartX === null) return;
     const currentX = e.touches[0].clientX;
     const diff = currentX - touchStartX;
     if (diff < 0 && diff > -120) {
@@ -103,15 +108,17 @@ export const CaseCard: React.FC<CaseCardProps> = ({
   return (
     <div className="relative overflow-hidden rounded-2xl group card-hover-lift">
       {/* Background reveal action for mobile swipe */}
-      <div className="absolute inset-y-0 right-0 w-20 bg-rose-900/60 flex items-center justify-center gap-2 pr-2">
-        <button
-          onClick={() => onDeleteCase(record)}
-          className="min-h-[44px] min-w-[44px] flex items-center justify-center text-rose-300 cursor-pointer"
-          aria-label="Delete via swipe"
-        >
-          <Trash2 className="w-5 h-5" />
-        </button>
-      </div>
+      {canModify && (
+        <div className="absolute inset-y-0 right-0 w-20 bg-rose-900/60 flex items-center justify-center gap-2 pr-2">
+          <button
+            onClick={() => onDeleteCase(record)}
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center text-rose-300 cursor-pointer"
+            aria-label="Delete via swipe"
+          >
+            <Trash2 className="w-5 h-5" />
+          </button>
+        </div>
+      )}
 
       {/* Main Card Body */}
       <div
@@ -197,6 +204,14 @@ export const CaseCard: React.FC<CaseCardProps> = ({
                 {record.ioc_name}
               </span>
             </div>
+            {(record.created_by_email || isOwn) && (
+              <div className="flex items-center justify-between pt-0.5 border-t border-slate-200/60 dark:border-slate-800/60">
+                <span className="text-slate-500 font-medium">Uploader:</span>
+                <span className="font-mono text-[11px] text-slate-600 dark:text-slate-400 truncate max-w-[170px]">
+                  {isOwn ? 'You' : record.created_by_email?.split('@')[0]}
+                </span>
+              </div>
+            )}
           </div>
         </div>
 
@@ -205,11 +220,18 @@ export const CaseCard: React.FC<CaseCardProps> = ({
           {/* PDF Viewer Button */}
           {primaryPdf ? (
             <button
-              onClick={() => onViewPdf(record)}
-              className="flex-1 min-h-[38px] flex items-center justify-center gap-2 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-600 text-blue-700 hover:text-white border border-blue-200/90 hover:border-blue-600 dark:bg-blue-950/60 dark:hover:bg-blue-600 dark:text-blue-300 text-xs font-bold active:scale-[0.98] transition-all cursor-pointer shadow-xs"
+              type="button"
+              disabled={!canModify}
+              onClick={() => canModify && onViewPdf(record)}
+              className={`flex-1 min-h-[38px] flex items-center justify-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold transition-all shadow-xs ${
+                canModify
+                  ? 'bg-blue-50 hover:bg-blue-600 text-blue-700 hover:text-white border-blue-200/90 hover:border-blue-600 dark:bg-blue-950/60 dark:hover:bg-blue-600 dark:text-blue-300 active:scale-[0.98] cursor-pointer'
+                  : 'bg-slate-100 text-slate-400 border-slate-200 dark:bg-slate-800/60 dark:text-slate-600 dark:border-slate-800 opacity-50 cursor-not-allowed'
+              }`}
+              title={canModify ? 'Preview PDF Docket' : 'Only the uploader or an Admin can view this file'}
             >
               <Eye className="w-4 h-4" />
-              <span>Preview PDF ({formatFileSize(primaryPdf.size)})</span>
+              <span>{canModify ? `Preview PDF (${formatFileSize(primaryPdf.size)})` : 'Restricted PDF'}</span>
             </button>
           ) : (
             <span className="text-xs text-slate-400 italic py-1">No attachments</span>
@@ -218,30 +240,50 @@ export const CaseCard: React.FC<CaseCardProps> = ({
           {/* Action Buttons */}
           <div className="flex items-center gap-1.5">
             <button
+              type="button"
+              disabled={!canModify}
               onClick={() => {
-                exportSingleCaseDocket(record);
+                if (!canModify) return;
                 if (typeof onExportCase === 'function') {
-                  try { onExportCase(record); } catch { /* ignore */ }
+                  onExportCase(record);
+                } else {
+                  exportSingleCaseDocket(record);
                 }
               }}
-              className="p-2 rounded-xl bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white border border-emerald-200/90 hover:border-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800 dark:hover:bg-emerald-600 dark:hover:text-white active:scale-95 transition-all cursor-pointer shadow-xs"
-              title="Download Case Folder PDF"
+              className={`p-2 rounded-xl border transition-all shadow-xs ${
+                canModify
+                  ? 'bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white border-emerald-200/90 hover:border-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800 dark:hover:bg-emerald-600 dark:hover:text-white active:scale-95 cursor-pointer'
+                  : 'bg-slate-100 text-slate-400 border-slate-200 dark:bg-slate-800/60 dark:text-slate-600 dark:border-slate-800 opacity-45 cursor-not-allowed'
+              }`}
+              title={canModify ? 'Download Case Folder PDF' : 'Only the uploader or an Admin can download this file'}
               aria-label="Download Case PDF"
             >
               <Download className="w-4 h-4" />
             </button>
             <button
-              onClick={() => onEditCase(record)}
-              className="p-2 rounded-xl bg-amber-50 text-amber-700 hover:bg-amber-500 hover:text-white border border-amber-200/90 hover:border-amber-500 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800 dark:hover:bg-amber-500 dark:hover:text-white active:scale-95 transition-all cursor-pointer shadow-xs"
-              title="Edit Case Docket"
+              type="button"
+              disabled={!canModify}
+              onClick={() => canModify && onEditCase(record)}
+              className={`p-2 rounded-xl border transition-all shadow-xs ${
+                canModify
+                  ? 'bg-amber-50 text-amber-700 hover:bg-amber-500 hover:text-white border-amber-200/90 hover:border-amber-500 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800 dark:hover:bg-amber-500 dark:hover:text-white active:scale-95 cursor-pointer'
+                  : 'bg-slate-100 text-slate-400 border-slate-200 dark:bg-slate-800/60 dark:text-slate-600 dark:border-slate-800 opacity-45 cursor-not-allowed'
+              }`}
+              title={canModify ? 'Edit Case Docket' : 'Only the uploader or an Admin can edit this case'}
               aria-label="Edit Case"
             >
               <Edit3 className="w-4 h-4" />
             </button>
             <button
-              onClick={() => onDeleteCase(record)}
-              className="p-2 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white border border-rose-200/90 hover:border-rose-600 dark:bg-rose-950/60 dark:text-rose-400 dark:border-rose-800 dark:hover:bg-rose-600 dark:hover:text-white active:scale-95 transition-all cursor-pointer shadow-xs"
-              title="Delete Case Docket"
+              type="button"
+              disabled={!canModify}
+              onClick={() => canModify && onDeleteCase(record)}
+              className={`p-2 rounded-xl border transition-all shadow-xs ${
+                canModify
+                  ? 'bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white border-rose-200/90 hover:border-rose-600 dark:bg-rose-950/60 dark:text-rose-400 dark:border-rose-800 dark:hover:bg-rose-600 dark:hover:text-white active:scale-95 cursor-pointer'
+                  : 'bg-slate-100 text-slate-400 border-slate-200 dark:bg-slate-800/60 dark:text-slate-600 dark:border-slate-800 opacity-45 cursor-not-allowed'
+              }`}
+              title={canModify ? 'Delete Case Docket' : 'Only the uploader or an Admin can delete this case'}
               aria-label="Delete Case"
             >
               <Trash2 className="w-4 h-4" />
@@ -262,6 +304,8 @@ interface CaseGridProps {
   onExportCase?: (caseRecord: CaseRecord) => void;
   onRestoreCase?: (caseRecord: CaseRecord) => void;
   isTrashView?: boolean;
+  currentUserId?: string | null;
+  isAdmin?: boolean;
 }
 
 export const CaseGrid: React.FC<CaseGridProps> = ({
@@ -270,6 +314,8 @@ export const CaseGrid: React.FC<CaseGridProps> = ({
   onEditCase,
   onDeleteCase,
   onExportCase,
+  currentUserId,
+  isAdmin = false,
 }) => {
   if (cases.length === 0) {
     return (
@@ -289,16 +335,22 @@ export const CaseGrid: React.FC<CaseGridProps> = ({
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-      {cases.map((record) => (
-        <CaseCard
-          key={record.id}
-          record={record}
-          onViewPdf={onViewPdf}
-          onEditCase={onEditCase}
-          onDeleteCase={onDeleteCase}
-          onExportCase={onExportCase}
-        />
-      ))}
+      {cases.map((record) => {
+        const isOwn = Boolean(currentUserId && record.created_by === currentUserId);
+        const canModify = Boolean(isAdmin || isOwn);
+        return (
+          <CaseCard
+            key={record.id}
+            record={record}
+            onViewPdf={onViewPdf}
+            onEditCase={onEditCase}
+            onDeleteCase={onDeleteCase}
+            onExportCase={onExportCase}
+            canModify={canModify}
+            isOwn={isOwn}
+          />
+        );
+      })}
     </div>
   );
 };

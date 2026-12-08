@@ -104,18 +104,25 @@ export class CaseService {
 
   public static async createCase(caseData: Omit<CaseRecord, 'id' | 'created_at' | 'updated_at' | 'deleted_at'>): Promise<CaseRecord> {
     const now = new Date().toISOString();
+    const { data: userData } = await supabase.auth.getUser();
+    const ownerId = userData?.user?.id || caseData.created_by || null;
+    const ownerEmail = userData?.user?.email || caseData.created_by_email || null;
+
     const newRecord: CaseRecord = {
       ...caseData,
       id: crypto.randomUUID ? crypto.randomUUID() : `ccps-${Date.now()}`,
       station: 'Caloocan City Police Station (CCPS)',
+      created_by: ownerId,
+      created_by_email: ownerEmail,
       created_at: now,
       updated_at: now,
       deleted_at: null,
     };
 
     if (this.isSupabaseActive) {
-      try {
-        const { error } = await supabase.from('case_folders').insert([
+      const { data, error } = await supabase
+        .from('case_folders')
+        .insert([
           {
             id: newRecord.id,
             case_id: newRecord.case_id,
@@ -137,16 +144,22 @@ export class CaseService {
             prosecutor_docket_no: newRecord.prosecutor_docket_no || '',
             summary: newRecord.summary || '',
             pdf_attachments: newRecord.pdf_attachments,
+            created_by: ownerId,
+            created_by_email: ownerEmail,
             created_at: newRecord.created_at,
             updated_at: newRecord.updated_at,
             deleted_at: null,
           },
-        ]);
-        if (error) {
-          console.error('Supabase insert error, saving locally:', error);
-        }
-      } catch (err) {
-        console.error('Failed to insert into Supabase:', err);
+        ])
+        .select()
+        .single();
+
+      if (error) {
+        throw new Error(error.message || 'Failed to save case folder to Supabase.');
+      }
+      if (data) {
+        newRecord.created_by = data.created_by ?? ownerId;
+        newRecord.created_by_email = data.created_by_email ?? ownerEmail;
       }
     }
 
@@ -160,28 +173,39 @@ export class CaseService {
 
   public static async updateCase(id: string, updates: Partial<CaseRecord>): Promise<CaseRecord> {
     const now = new Date().toISOString();
+    const { created_by: _ignoredCreator, created_by_email: _ignoredEmail, ...safeUpdates } = updates;
 
     if (this.isSupabaseActive) {
-      try {
-        const { error } = await supabase
+      let { data, error } = await supabase
+        .from('case_folders')
+        .update({
+          ...safeUpdates,
+          updated_at: now,
+        })
+        .eq('id', id)
+        .select()
+        .maybeSingle();
+
+      if (!data && !error && updates.case_id) {
+        const retry = await supabase
           .from('case_folders')
           .update({
-            ...updates,
+            ...safeUpdates,
             updated_at: now,
           })
-          .eq('id', id);
+          .eq('case_id', updates.case_id)
+          .select()
+          .maybeSingle();
+        data = retry.data;
+        error = retry.error;
+      }
 
-        if (error && updates.case_id) {
-          await supabase
-            .from('case_folders')
-            .update({
-              ...updates,
-              updated_at: now,
-            })
-            .eq('case_id', updates.case_id);
-        }
-      } catch (err) {
-        console.error('Failed to update in Supabase:', err);
+      if (error) {
+        throw new Error(error.message || 'Failed to update case folder.');
+      }
+
+      if (!data) {
+        throw new Error('Permission denied: Only the uploader or an Admin can edit this case folder.');
       }
     }
 
@@ -201,7 +225,7 @@ export class CaseService {
     if (index !== -1) {
       updated = {
         ...existing[index],
-        ...updates,
+        ...safeUpdates,
         updated_at: now,
       };
       existing[index] = updated;
@@ -219,7 +243,7 @@ export class CaseService {
         status: updates.status || 'Under Investigation',
         pdf_attachments: updates.pdf_attachments || [],
         created_at: now,
-        ...updates,
+        ...safeUpdates,
         updated_at: now,
       } as CaseRecord;
       existing.unshift(updated);
@@ -240,10 +264,19 @@ export class CaseService {
 
   public static async hardDeleteCase(id: string): Promise<void> {
     if (this.isSupabaseActive) {
-      try {
-        await supabase.from('case_folders').delete().eq('id', id);
-      } catch (err) {
-        console.error('Failed to delete from Supabase:', err);
+      const { data, error } = await supabase
+        .from('case_folders')
+        .delete()
+        .eq('id', id)
+        .select('id')
+        .maybeSingle();
+
+      if (error) {
+        throw new Error(error.message || 'Failed to delete case folder.');
+      }
+
+      if (!data) {
+        throw new Error('Permission denied: Only the uploader or an Admin can delete this case folder.');
       }
     }
 
@@ -253,6 +286,35 @@ export class CaseService {
       const filtered = existing.filter((c) => c.id !== id);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(filtered));
     }
+  }
+
+  public static async resolveAttachmentUrl(attachment: PdfAttachment): Promise<string> {
+    const rawUrl = attachment.url || '';
+    if (rawUrl.startsWith('blob:') || rawUrl.startsWith('data:')) {
+      return rawUrl;
+    }
+
+    let storagePath = attachment.storage_path;
+    if (!storagePath && rawUrl.includes('/case-folders/')) {
+      const afterBucket = rawUrl.split('/case-folders/')[1] || '';
+      storagePath = decodeURIComponent(afterBucket.split('?')[0]);
+    }
+
+    if (storagePath) {
+      try {
+        const { data, error } = await supabase.storage
+          .from('case-folders')
+          .createSignedUrl(storagePath, 300);
+
+        if (!error && data?.signedUrl) {
+          return data.signedUrl;
+        }
+      } catch {
+        // Fallback to rawUrl if storage signing fails
+      }
+    }
+
+    return rawUrl;
   }
 
   public static async processUploadedPdf(file: File, caseId: string): Promise<PdfAttachment> {

@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import type { CaseRecord, PdfAttachment } from '../types/case';
 import { formatFileSize } from '../utils/pdfGenerator';
+import { CaseService } from '../services/caseService';
 import { 
   X, 
   Download, 
@@ -30,29 +31,57 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
 }) => {
   const [activeAttachmentIndex, setActiveAttachmentIndex] = useState(0);
   const [zoomLevel, setZoomLevel] = useState(100);
+  const [resolvedUrl, setResolvedUrl] = useState<string>('');
+
+  const attachments = caseRecord?.pdf_attachments || [];
+  const currentAttachment: PdfAttachment | undefined = attachments[activeAttachmentIndex] || attachments[0];
+
+  useEffect(() => {
+    if (!isOpen || !currentAttachment) {
+      return;
+    }
+
+    let active = true;
+    CaseService.resolveAttachmentUrl(currentAttachment)
+      .then((url) => {
+        if (active) {
+          setResolvedUrl(url);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setResolvedUrl(currentAttachment.url || '');
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isOpen, currentAttachment]);
 
   if (!isOpen || !caseRecord) return null;
 
-  const attachments = caseRecord.pdf_attachments || [];
-  const currentAttachment: PdfAttachment | undefined = attachments[activeAttachmentIndex] || attachments[0];
+  const activeUrl = resolvedUrl || currentAttachment?.url || '';
 
   const handleZoomIn = () => setZoomLevel((prev) => Math.min(prev + 20, 200));
-  const handleZoomOut = () => setZoomLevel((prev) => Math.max(prev - 20, 60));
   const handleResetZoom = () => setZoomLevel(100);
+  const handleZoomOut = () => setZoomLevel((prev) => Math.max(prev - 20, 60));
 
-  const handleDownload = () => {
+  const handleDownload = async () => {
     if (!currentAttachment) return;
+    const downloadUrl = activeUrl || (await CaseService.resolveAttachmentUrl(currentAttachment));
     const link = document.createElement('a');
-    link.href = currentAttachment.url;
+    link.href = downloadUrl;
     link.download = currentAttachment.name || `${caseRecord.case_id}_Dossier.pdf`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
   };
 
-  const handlePrint = () => {
+  const handlePrint = async () => {
     if (!currentAttachment) return;
-    const printWindow = window.open(currentAttachment.url, '_blank');
+    const printUrl = activeUrl || (await CaseService.resolveAttachmentUrl(currentAttachment));
+    const printWindow = window.open(printUrl, '_blank');
     if (printWindow) {
       printWindow.focus();
       printWindow.print();
@@ -186,7 +215,7 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
               className="w-full h-full max-w-4xl bg-white dark:bg-slate-900 rounded-xl overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800/80 transition-transform duration-150 flex flex-col"
             >
               <iframe
-                src={`${currentAttachment.url}#toolbar=0`}
+                src={activeUrl ? `${activeUrl}#toolbar=0` : undefined}
                 title={currentAttachment.name || 'PDF Preview'}
                 className="w-full h-full border-0 bg-slate-100 dark:bg-slate-800"
               />
