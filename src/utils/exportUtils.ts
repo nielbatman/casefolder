@@ -18,7 +18,7 @@ export async function downloadCaseFolderPdf(caseRecord: CaseRecord): Promise<boo
     }
 
     if (attachment && attachment.url) {
-      const url = await CaseService.resolveAttachmentUrl(attachment);
+      const url = await CaseService.resolveAttachmentUrl(attachment, caseRecord.id);
 
       // 1. If it's a blob: or data: URL, download directly via a link
       if (url.startsWith('blob:') || url.startsWith('data:')) {

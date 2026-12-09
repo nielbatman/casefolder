@@ -1,4 +1,4 @@
-import { supabase, checkSupabaseConnection } from '../lib/supabase';
+import { supabase, checkSupabaseConnection, SUPABASE_URL, SUPABASE_ANON_KEY } from '../lib/supabase';
 import type { CaseRecord, PdfAttachment } from '../types/case';
 import { getInitialCaseDossiers } from '../utils/mockData';
 import { blobToDataUrl } from '../utils/pdfGenerator';
@@ -264,6 +264,43 @@ export class CaseService {
 
   public static async hardDeleteCase(id: string): Promise<void> {
     if (this.isSupabaseActive) {
+      // Best-effort cleanup of Google Drive files before deleting the DB row
+      try {
+        const { data: existingRow } = await supabase
+          .from('case_folders')
+          .select('pdf_attachments')
+          .eq('id', id)
+          .maybeSingle();
+
+        const attachments = Array.isArray(existingRow?.pdf_attachments)
+          ? (existingRow.pdf_attachments as PdfAttachment[])
+          : [];
+
+        const { data: sessionData } = await supabase.auth.getSession();
+        const token = sessionData.session?.access_token;
+
+        if (token && attachments.length > 0) {
+          for (const att of attachments) {
+            const fileId =
+              att.drive_file_id ||
+              (att.url?.startsWith('gdrive://') ? att.url.replace('gdrive://', '') : undefined);
+            if (!fileId) continue;
+
+            await fetch(`${SUPABASE_URL}/functions/v1/drive-storage`, {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${token}`,
+                apikey: SUPABASE_ANON_KEY,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({ action: 'delete', fileId, caseRecordId: id }),
+            }).catch(() => {});
+          }
+        }
+      } catch {
+        // Ignore cleanup errors and proceed to DB delete check
+      }
+
       const { data, error } = await supabase
         .from('case_folders')
         .delete()
@@ -288,8 +325,44 @@ export class CaseService {
     }
   }
 
-  public static async resolveAttachmentUrl(attachment: PdfAttachment): Promise<string> {
+  public static async resolveAttachmentUrl(attachment: PdfAttachment, caseRecordId?: string): Promise<string> {
     const rawUrl = attachment.url || '';
+
+    const driveFileId =
+      attachment.drive_file_id ||
+      (rawUrl.startsWith('gdrive://') ? rawUrl.replace('gdrive://', '') : undefined);
+
+    if (driveFileId) {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (!token) {
+        throw new Error('Authentication required to access Google Drive case file.');
+      }
+
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/drive-storage`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          apikey: SUPABASE_ANON_KEY,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          action: 'download',
+          fileId: driveFileId,
+          caseRecordId,
+        }),
+      });
+
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        throw new Error(errBody.error || 'Unable to load PDF from Google Drive.');
+      }
+
+      const buffer = await res.arrayBuffer();
+      const pdfBlob = new Blob([buffer], { type: 'application/pdf' });
+      return URL.createObjectURL(pdfBlob);
+    }
+
     if (rawUrl.startsWith('blob:') || rawUrl.startsWith('data:')) {
       return rawUrl;
     }
@@ -317,7 +390,93 @@ export class CaseService {
     return rawUrl;
   }
 
-  public static async processUploadedPdf(file: File, caseId: string): Promise<PdfAttachment> {
+  private static async tryUploadToGoogleDrive(
+    file: File,
+    caseId: string,
+    caseRecordId?: string
+  ): Promise<PdfAttachment | null> {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const token = sessionData.session?.access_token;
+    if (!token) return null;
+
+    let initRes: Response;
+    try {
+      initRes = await fetch(`${SUPABASE_URL}/functions/v1/drive-storage`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          apikey: SUPABASE_ANON_KEY,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          action: 'init-upload',
+          fileName: file.name,
+          mimeType: file.type || 'application/pdf',
+          fileSize: file.size,
+          caseId,
+          caseRecordId,
+        }),
+      });
+    } catch {
+      // Edge function not deployed/reachable yet; fall back to Supabase Storage
+      return null;
+    }
+
+    if (initRes.status === 404) {
+      return null;
+    }
+
+    const initJson = await initRes.json().catch(() => ({}));
+    if (!initRes.ok) {
+      const errMsg = String(initJson.error || '');
+      if (errMsg.toLowerCase().includes('not configured')) {
+        return null;
+      }
+      throw new Error(errMsg || 'Failed to initialize Google Drive upload.');
+    }
+
+    const uploadUrl = initJson.uploadUrl as string | undefined;
+    if (!uploadUrl) {
+      throw new Error('Google Drive upload session URL missing.');
+    }
+
+    const uploadRes = await fetch(uploadUrl, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': file.type || 'application/pdf',
+      },
+      body: file,
+    });
+
+    if (!uploadRes.ok) {
+      const uploadErrText = await uploadRes.text().catch(() => '');
+      throw new Error(`Google Drive file upload failed (${uploadRes.status}): ${uploadErrText}`);
+    }
+
+    const uploadedFile = await uploadRes.json();
+    if (!uploadedFile?.id) {
+      throw new Error('Google Drive upload completed without returning a file ID.');
+    }
+
+    return {
+      id: `att-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
+      name: file.name,
+      size: file.size,
+      uploaded_at: new Date().toISOString(),
+      url: `gdrive://${uploadedFile.id}`,
+      drive_file_id: uploadedFile.id as string,
+      storage_provider: 'google-drive',
+      page_count: 1,
+      mime_type: 'application/pdf',
+      document_type: 'General Case Folder',
+    };
+  }
+
+  public static async processUploadedPdf(
+    file: File,
+    caseId: string,
+    caseRecordId?: string
+  ): Promise<PdfAttachment> {
     if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
       throw new Error('Invalid file format. Only PDF documents are allowed.');
     }
@@ -325,6 +484,13 @@ export class CaseService {
     const MAX_SIZE = 25 * 1024 * 1024;
     if (file.size > MAX_SIZE) {
       throw new Error('File exceeds the 25MB maximum size limit.');
+    }
+
+    if (this.isSupabaseActive) {
+      const driveAttachment = await this.tryUploadToGoogleDrive(file, caseId, caseRecordId);
+      if (driveAttachment) {
+        return driveAttachment;
+      }
     }
 
     let cloudUrl: string | undefined;
@@ -363,6 +529,7 @@ export class CaseService {
       uploaded_at: new Date().toISOString(),
       url: cloudUrl || dataUrl,
       storage_path: storagePath,
+      storage_provider: cloudUrl ? 'supabase' : 'local',
       page_count: 1,
       mime_type: 'application/pdf',
       document_type: 'General Case Folder',

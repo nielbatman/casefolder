@@ -32,10 +32,12 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
   const [activeAttachmentIndex, setActiveAttachmentIndex] = useState(0);
   const [zoomLevel, setZoomLevel] = useState(100);
   const [resolvedUrl, setResolvedUrl] = useState<string>('');
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const attachments = caseRecord?.pdf_attachments || [];
   const safeIndex = activeAttachmentIndex < attachments.length ? activeAttachmentIndex : 0;
   const currentAttachment: PdfAttachment | undefined = attachments[safeIndex] || attachments[0];
+  const caseRecordId = caseRecord?.id;
 
   useEffect(() => {
     if (!isOpen || !currentAttachment) {
@@ -43,26 +45,41 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
     }
 
     let active = true;
-    CaseService.resolveAttachmentUrl(currentAttachment)
+    let createdBlobUrl: string | null = null;
+
+    CaseService.resolveAttachmentUrl(currentAttachment, caseRecordId)
       .then((url) => {
-        if (active) {
-          setResolvedUrl(url);
+        if (!active) {
+          if (url.startsWith('blob:') && url !== currentAttachment.url) {
+            URL.revokeObjectURL(url);
+          }
+          return;
         }
+        if (url.startsWith('blob:') && url !== currentAttachment.url) {
+          createdBlobUrl = url;
+        }
+        setLoadError(null);
+        setResolvedUrl(url);
       })
-      .catch(() => {
+      .catch((err: unknown) => {
         if (active) {
-          setResolvedUrl(currentAttachment.url || '');
+          const msg = err instanceof Error ? err.message : 'Unable to load PDF attachment.';
+          setLoadError(msg);
+          setResolvedUrl('');
         }
       });
 
     return () => {
       active = false;
+      if (createdBlobUrl) {
+        URL.revokeObjectURL(createdBlobUrl);
+      }
     };
-  }, [isOpen, currentAttachment]);
+  }, [isOpen, currentAttachment, caseRecordId]);
 
   if (!isOpen || !caseRecord) return null;
 
-  const activeUrl = resolvedUrl || currentAttachment?.url || '';
+  const activeUrl = resolvedUrl || (currentAttachment?.url?.startsWith('gdrive://') ? '' : currentAttachment?.url || '');
 
   const handleZoomIn = () => setZoomLevel((prev) => Math.min(prev + 20, 200));
   const handleResetZoom = () => setZoomLevel(100);
@@ -70,7 +87,7 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
 
   const handleDownload = async () => {
     if (!currentAttachment) return;
-    const downloadUrl = activeUrl || (await CaseService.resolveAttachmentUrl(currentAttachment));
+    const downloadUrl = activeUrl || (await CaseService.resolveAttachmentUrl(currentAttachment, caseRecord.id));
     const link = document.createElement('a');
     link.href = downloadUrl;
     link.download = currentAttachment.name || `${caseRecord.case_id}_Dossier.pdf`;
@@ -81,7 +98,7 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
 
   const handlePrint = async () => {
     if (!currentAttachment) return;
-    const printUrl = activeUrl || (await CaseService.resolveAttachmentUrl(currentAttachment));
+    const printUrl = activeUrl || (await CaseService.resolveAttachmentUrl(currentAttachment, caseRecord.id));
     const printWindow = window.open(printUrl, '_blank');
     if (printWindow) {
       printWindow.focus();
@@ -230,16 +247,27 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
         {/* Document Body / Viewer Frame */}
         <div className="flex-1 bg-slate-100/80 dark:bg-slate-950 relative overflow-hidden flex items-center justify-center p-2 sm:p-4">
           {currentAttachment ? (
-            <div 
-              style={{ transform: `scale(${zoomLevel / 100})`, transformOrigin: 'top center' }}
-              className="w-full h-full max-w-4xl bg-white dark:bg-slate-900 rounded-xl overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800/80 transition-transform duration-150 flex flex-col"
-            >
-              <iframe
-                src={activeUrl ? `${activeUrl}#toolbar=0` : undefined}
-                title={currentAttachment.name || 'PDF Preview'}
-                className="w-full h-full border-0 bg-slate-100 dark:bg-slate-800"
-              />
-            </div>
+            loadError ? (
+              <div className="text-center p-8 max-w-md">
+                <FileText className="w-12 h-12 text-rose-400 mx-auto mb-3" />
+                <p className="text-sm font-semibold text-rose-600 dark:text-rose-400">{loadError}</p>
+              </div>
+            ) : activeUrl ? (
+              <div
+                style={{ transform: `scale(${zoomLevel / 100})`, transformOrigin: 'top center' }}
+                className="w-full h-full max-w-4xl bg-white dark:bg-slate-900 rounded-xl overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800/80 transition-transform duration-150 flex flex-col"
+              >
+                <iframe
+                  src={`${activeUrl}#toolbar=0`}
+                  title={currentAttachment.name || 'PDF Preview'}
+                  className="w-full h-full border-0 bg-slate-100 dark:bg-slate-800"
+                />
+              </div>
+            ) : (
+              <div className="text-center p-8">
+                <p className="text-xs font-mono text-slate-500 dark:text-slate-400">Loading PDF from secure storage...</p>
+              </div>
+            )
           ) : (
             <div className="text-center p-8">
               <FileText className="w-12 h-12 text-slate-400 dark:text-slate-600 mx-auto mb-3" />

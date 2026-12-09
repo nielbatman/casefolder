@@ -7,8 +7,10 @@ export interface PdfAttachment {
   name: string;
   size: number; // in bytes
   uploaded_at: string;
-  url: string; // Blob URL, Base64 data URL, or Supabase public URL
+  url: string; // Blob URL, Base64 data URL, Supabase URL, or gdrive://<fileId>
   storage_path?: string;
+  drive_file_id?: string;
+  storage_provider?: 'google-drive' | 'supabase' | 'local';
   page_count?: number;
   mime_type?: string;
   document_type?:

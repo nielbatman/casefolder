@@ -278,7 +278,11 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
           throw new Error(`"${file.name}" exceeds the 25MB maximum size limit.`);
         }
 
-        const attachment = await CaseService.processUploadedPdf(file, caseId || 'CCPS-TEMP');
+        const attachment = await CaseService.processUploadedPdf(
+          file,
+          caseId || 'CCPS-TEMP',
+          editRecord?.id
+        );
         attachment.document_type =
           hasExistingFiles || isEditing || i > 0 ? 'Progress Report' : 'General Case Folder';
         added.push(attachment);
