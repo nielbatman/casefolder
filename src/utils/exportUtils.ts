@@ -1,12 +1,15 @@
 import type { CaseRecord } from '../types/case';
 import { generateOfficialCasePdf } from './pdfGenerator';
-import { CaseService } from '../services/caseService';
+import { CaseService, type TransferProgress } from '../services/caseService';
 
 /**
  * Downloads the actual uploaded PDF case folder (or generates the official PDF docket)
  * for the specified case record.
  */
-export async function downloadCaseFolderPdf(caseRecord: CaseRecord): Promise<boolean> {
+export async function downloadCaseFolderPdf(
+  caseRecord: CaseRecord,
+  onProgress?: (progress: TransferProgress) => void
+): Promise<boolean> {
   try {
     const attachment = caseRecord.pdf_attachments && caseRecord.pdf_attachments.length > 0
       ? caseRecord.pdf_attachments[0]
@@ -18,7 +21,7 @@ export async function downloadCaseFolderPdf(caseRecord: CaseRecord): Promise<boo
     }
 
     if (attachment && attachment.url) {
-      const url = await CaseService.resolveAttachmentUrl(attachment, caseRecord.id);
+      const url = await CaseService.resolveAttachmentUrl(attachment, caseRecord.id, onProgress);
 
       // 1. If it's a blob: or data: URL, download directly via a link
       if (url.startsWith('blob:') || url.startsWith('data:')) {
@@ -29,7 +32,10 @@ export async function downloadCaseFolderPdf(caseRecord: CaseRecord): Promise<boo
         link.click();
         setTimeout(() => {
           if (document.body.contains(link)) document.body.removeChild(link);
-        }, 200);
+          if (url !== attachment.url && url.startsWith('blob:')) {
+            URL.revokeObjectURL(url);
+          }
+        }, 1000);
         return true;
       }
 

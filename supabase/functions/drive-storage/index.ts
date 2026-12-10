@@ -27,9 +27,9 @@ function decodeJwtPayload(token: string): Record<string, unknown> | null {
 }
 
 async function getGoogleAccessToken(): Promise<string> {
-  const clientId = Deno.env.get('GOOGLE_CLIENT_ID');
-  const clientSecret = Deno.env.get('GOOGLE_CLIENT_SECRET');
-  const refreshToken = Deno.env.get('GOOGLE_REFRESH_TOKEN');
+  const clientId = Deno.env.get('GOOGLE_CLIENT_ID')?.trim();
+  const clientSecret = Deno.env.get('GOOGLE_CLIENT_SECRET')?.trim();
+  const refreshToken = Deno.env.get('GOOGLE_REFRESH_TOKEN')?.trim();
 
   if (!clientId || !clientSecret || !refreshToken) {
     throw new Error('Google Drive credentials are not configured in Supabase Secrets.');
@@ -97,6 +97,48 @@ async function findOrCreateFolder(
     throw new Error(created.error?.message || 'Failed to create Google Drive folder.');
   }
   return created.id as string;
+}
+
+async function getDriveStorageQuota(accessToken: string) {
+  const res = await fetch(
+    'https://www.googleapis.com/drive/v3/about?fields=storageQuota(limit,usage,usageInDrive,usageInDriveTrash)',
+    {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    }
+  );
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`Unable to fetch Google Drive quota: ${errText}`);
+  }
+
+  const data = await res.json();
+  const quota = data?.storageQuota || {};
+  const limitBytes = quota.limit ? Number(quota.limit) : 15 * 1024 * 1024 * 1024;
+  const usageBytes = Number(quota.usage || 0);
+  const usageInDriveBytes = Number(quota.usageInDrive || 0);
+  const usageInDriveTrashBytes = Number(quota.usageInDriveTrash || 0);
+  const remainingBytes = Math.max(0, limitBytes - usageBytes);
+  const percentUsed = limitBytes > 0 ? Math.min(100, (usageBytes / limitBytes) * 100) : 0;
+
+  let level: 'ok' | 'warning' | 'critical' | 'full' = 'ok';
+  if (remainingBytes <= 0 || percentUsed >= 99.5) {
+    level = 'full';
+  } else if (percentUsed >= 95) {
+    level = 'critical';
+  } else if (percentUsed >= 80) {
+    level = 'warning';
+  }
+
+  return {
+    limitBytes,
+    usageBytes,
+    usageInDriveBytes,
+    usageInDriveTrashBytes,
+    remainingBytes,
+    percentUsed,
+    level,
+  };
 }
 
 async function resolveTargetFolderId(accessToken: string, caseId?: string): Promise<string> {
@@ -170,6 +212,12 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ configured });
     }
 
+    if (action === 'quota') {
+      const accessToken = await getGoogleAccessToken();
+      const quota = await getDriveStorageQuota(accessToken);
+      return jsonResponse(quota);
+    }
+
     // Helper: verify user can access/modify a saved case record
     const assertCaseAccess = async (caseRecordId: string | undefined, fileId?: string) => {
       if (!caseRecordId) {
@@ -208,6 +256,7 @@ Deno.serve(async (req: Request) => {
     if (action === 'init-upload') {
       const fileName = (body?.fileName as string) || 'case_document.pdf';
       const mimeType = (body?.mimeType as string) || 'application/pdf';
+      const fileSize = Number(body?.fileSize || 0);
       const caseId = (body?.caseId as string) || 'CCPS-TEMP';
       const caseRecordId = body?.caseRecordId as string | undefined;
 
@@ -216,6 +265,26 @@ Deno.serve(async (req: Request) => {
       }
 
       const accessToken = await getGoogleAccessToken();
+
+      // Pre-check Google Drive free quota before starting upload
+      try {
+        const quota = await getDriveStorageQuota(accessToken);
+        if (quota.limitBytes > 0 && (quota.remainingBytes <= 0 || (fileSize > 0 && fileSize > quota.remainingBytes))) {
+          const usedGb = (quota.usageBytes / (1024 ** 3)).toFixed(2);
+          const limitGb = (quota.limitBytes / (1024 ** 3)).toFixed(2);
+          return jsonResponse(
+            {
+              error: `Google Drive storage is full (${usedGb} GB / ${limitGb} GB used). Please free up space or upgrade your Google Drive plan before uploading.`,
+              code: 'STORAGE_QUOTA_EXCEEDED',
+              quota,
+            },
+            507
+          );
+        }
+      } catch {
+        // Non-fatal if quota check fails; let Google Drive enforce during upload
+      }
+
       const folderId = await resolveTargetFolderId(accessToken, caseId);
 
       const cleanName = `${Date.now()}_${fileName.replace(/[^a-zA-Z0-9._-]/g, '_')}`;

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import type { CaseRecord, PdfAttachment } from '../types/case';
 import { formatFileSize } from '../utils/pdfGenerator';
-import { CaseService } from '../services/caseService';
+import { CaseService, type TransferProgress } from '../services/caseService';
 import { 
   X, 
   Download, 
@@ -15,7 +15,8 @@ import {
   User, 
   ExternalLink,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Loader2
 } from 'lucide-react';
 
 interface PdfViewerModalProps {
@@ -32,6 +33,7 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
   const [activeAttachmentIndex, setActiveAttachmentIndex] = useState(0);
   const [zoomLevel, setZoomLevel] = useState(100);
   const [resolvedUrl, setResolvedUrl] = useState<string>('');
+  const [loadProgress, setLoadProgress] = useState<TransferProgress | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const attachments = caseRecord?.pdf_attachments || [];
@@ -47,7 +49,11 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
     let active = true;
     let createdBlobUrl: string | null = null;
 
-    CaseService.resolveAttachmentUrl(currentAttachment, caseRecordId)
+    CaseService.resolveAttachmentUrl(currentAttachment, caseRecordId, (progress) => {
+      if (active) {
+        setLoadProgress(progress);
+      }
+    })
       .then((url) => {
         if (!active) {
           if (url.startsWith('blob:') && url !== currentAttachment.url) {
@@ -59,12 +65,14 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
           createdBlobUrl = url;
         }
         setLoadError(null);
+        setLoadProgress(null);
         setResolvedUrl(url);
       })
       .catch((err: unknown) => {
         if (active) {
           const msg = err instanceof Error ? err.message : 'Unable to load PDF attachment.';
           setLoadError(msg);
+          setLoadProgress(null);
           setResolvedUrl('');
         }
       });
@@ -219,7 +227,11 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
             {attachments.map((att, idx) => (
               <button
                 key={att.id || idx}
-                onClick={() => setActiveAttachmentIndex(idx)}
+                onClick={() => {
+                  setActiveAttachmentIndex(idx);
+                  setResolvedUrl('');
+                  setLoadProgress(null);
+                }}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
                   idx === safeIndex
                     ? 'bg-blue-600 text-white shadow-sm font-semibold'
@@ -264,8 +276,36 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
                 />
               </div>
             ) : (
-              <div className="text-center p-8">
-                <p className="text-xs font-mono text-slate-500 dark:text-slate-400">Loading PDF from secure storage...</p>
+              <div className="w-full max-w-sm p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl text-center space-y-3">
+                <div className="w-11 h-11 rounded-2xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto border border-blue-500/20">
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                </div>
+                <div>
+                  <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                    {loadProgress?.stage === 'preparing'
+                      ? 'Connecting to Google Drive...'
+                      : 'Downloading PDF Preview...'}
+                  </p>
+                  <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                    {currentAttachment.name}
+                  </p>
+                </div>
+                <div className="w-full h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                  <div
+                    style={{ width: `${loadProgress?.percent ?? 15}%` }}
+                    className="h-full rounded-full bg-gradient-to-r from-blue-600 via-indigo-500 to-emerald-500 transition-all duration-150"
+                  />
+                </div>
+                <div className="flex items-center justify-between text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                  <span>
+                    {loadProgress
+                      ? `${formatFileSize(loadProgress.loadedBytes)} / ${formatFileSize(loadProgress.totalBytes)}`
+                      : formatFileSize(currentAttachment.size)}
+                  </span>
+                  <span className="font-bold text-blue-600 dark:text-blue-400">
+                    {loadProgress?.percent ?? 15}%
+                  </span>
+                </div>
               </div>
             )
           ) : (

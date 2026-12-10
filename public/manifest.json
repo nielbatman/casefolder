@@ -1,6 +1,6 @@
 {
-  "name": "CCPS Case Folder | PNP-NPD",
-  "short_name": "CCPS Docket",
+  "name": "CCPS E-CASE FOLDER",
+  "short_name": "CCPS E-CASE FOLDER",
   "description": "Official Electronic Case Folder & Docket System of Caloocan City Police Station (CCPS), Northern Police District (PNP-NPD).",
   "start_url": "/",
   "scope": "/",

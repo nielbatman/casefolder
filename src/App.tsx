@@ -9,8 +9,9 @@ import type {
   ToastMessage,
   PdfAttachment
 } from './types/case';
-import { CaseService } from './services/caseService';
+import { CaseService, type DriveQuotaInfo, type TransferProgress } from './services/caseService';
 import { exportSingleCaseDocket } from './utils/exportUtils';
+import { formatFileSize } from './utils/pdfGenerator';
 import { Navbar } from './components/Navbar';
 import { MetricsCards } from './components/MetricsCards';
 import { FilterBar } from './components/FilterBar';
@@ -33,7 +34,11 @@ import {
   FolderKanban,
   SlidersHorizontal,
   Database,
-  Loader2
+  Loader2,
+  HardDrive,
+  AlertTriangle,
+  X,
+  Download
 } from 'lucide-react';
 
 export const App: React.FC = () => {
@@ -47,6 +52,13 @@ export const App: React.FC = () => {
   const [cases, setCases] = useState<CaseRecord[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isCloudConnected, setIsCloudConnected] = useState<boolean>(false);
+  const [driveQuota, setDriveQuota] = useState<DriveQuotaInfo | null>(null);
+  const [isQuotaBannerDismissed, setIsQuotaBannerDismissed] = useState<boolean>(false);
+  const [downloadProgress, setDownloadProgress] = useState<{
+    caseId: string;
+    fileName: string;
+    transfer: TransferProgress;
+  } | null>(null);
 
   // Filter & Layout State
   const [filters, setFilters] = useState<CaseFilter>({
@@ -165,6 +177,12 @@ export const App: React.FC = () => {
     showToast('Signed Out', 'You have been signed out of the CCPS Terminal.', 'info');
   };
 
+  const refreshDriveQuota = useCallback(async () => {
+    const quota = await CaseService.getGoogleDriveQuota();
+    setDriveQuota(quota);
+    return quota;
+  }, []);
+
   // Initialize data and check connection
   const loadCases = useCallback(async () => {
     setIsLoading(true);
@@ -177,8 +195,21 @@ export const App: React.FC = () => {
       const conn = await CaseService.initConnection();
       setIsCloudConnected(conn.isCloud);
 
-      const res = await CaseService.getCases(true);
+      const [res, quota] = await Promise.all([
+        CaseService.getCases(true),
+        CaseService.getGoogleDriveQuota(),
+      ]);
       setCases(res.cases);
+      setDriveQuota(quota);
+      if (quota && quota.level !== 'ok') {
+        const usedGb = (quota.usageBytes / 1024 ** 3).toFixed(2);
+        const limitGb = (quota.limitBytes / 1024 ** 3).toFixed(2);
+        showToast(
+          quota.level === 'warning' ? 'Google Drive Storage Warning' : 'Google Drive Storage Critical',
+          `${usedGb} GB of ${limitGb} GB used (${quota.percentUsed.toFixed(1)}%).`,
+          quota.level === 'warning' ? 'warning' : 'error'
+        );
+      }
     } catch (err: unknown) {
       console.error(err);
       showToast('Data Error', 'Failed to load case records from Caloocan CPS storage.', 'error');
@@ -272,6 +303,7 @@ export const App: React.FC = () => {
       }
       setIsFormOpen(false);
       setEditingRecord(null);
+      refreshDriveQuota();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       showToast('Save Failed', msg, 'error');
@@ -326,6 +358,7 @@ export const App: React.FC = () => {
       await CaseService.hardDeleteCase(deleteTarget.id);
       setCases((prev) => prev.filter((c) => c.id !== deleteTarget.id));
       showToast('Case Docket Deleted', `Case ${deleteTarget.case_id} has been permanently deleted.`, 'warning');
+      refreshDriveQuota();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       showToast('Deletion Failed', msg, 'error');
@@ -359,11 +392,35 @@ export const App: React.FC = () => {
       );
       return;
     }
-    const ok = await exportSingleCaseDocket(c);
-    if (ok) {
-      showToast('PDF Docket Downloaded', `Downloaded PDF Case Folder for ${c.case_id}.`, 'success');
-    } else {
-      showToast('Download Failed', 'Unable to download PDF file for this case.', 'error');
+
+    const attachment = c.pdf_attachments?.[0];
+    const fileName = attachment?.name || `${c.case_id}.pdf`;
+    setDownloadProgress({
+      caseId: c.case_id,
+      fileName,
+      transfer: {
+        loadedBytes: 0,
+        totalBytes: attachment?.size || 0,
+        percent: 5,
+        stage: 'preparing',
+      },
+    });
+
+    try {
+      const ok = await exportSingleCaseDocket(c, (transfer) => {
+        setDownloadProgress({
+          caseId: c.case_id,
+          fileName,
+          transfer,
+        });
+      });
+      if (ok) {
+        showToast('PDF Docket Downloaded', `Downloaded PDF Case Folder for ${c.case_id}.`, 'success');
+      } else {
+        showToast('Download Failed', 'Unable to download PDF file for this case.', 'error');
+      }
+    } finally {
+      setDownloadProgress(null);
     }
   };
 
@@ -557,6 +614,54 @@ export const App: React.FC = () => {
                 </div>
               </div>
 
+              {driveQuota && (
+                <div
+                  className={`flex items-center gap-2.5 px-3.5 py-2 rounded-2xl border text-xs shadow-inner ${
+                    driveQuota.level === 'full' || driveQuota.level === 'critical'
+                      ? 'bg-rose-50/90 dark:bg-rose-950/50 border-rose-300 dark:border-rose-700/60'
+                      : driveQuota.level === 'warning'
+                      ? 'bg-amber-50/90 dark:bg-amber-950/50 border-amber-300 dark:border-amber-700/60'
+                      : 'bg-slate-50/90 dark:bg-slate-950/80 border-slate-200/90 dark:border-slate-800'
+                  }`}
+                  title={`Google Drive Storage: ${(driveQuota.usageBytes / 1024 ** 3).toFixed(2)} GB used of ${(driveQuota.limitBytes / 1024 ** 3).toFixed(2)} GB`}
+                >
+                  <HardDrive
+                    className={`w-4 h-4 shrink-0 ${
+                      driveQuota.level === 'full' || driveQuota.level === 'critical'
+                        ? 'text-rose-600 dark:text-rose-400'
+                        : driveQuota.level === 'warning'
+                        ? 'text-amber-600 dark:text-amber-400'
+                        : 'text-blue-600 dark:text-blue-400'
+                    }`}
+                  />
+                  <div className="min-w-[115px]">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-slate-900 dark:text-white text-[11px]">
+                        GDrive Storage
+                      </span>
+                      <span className="text-[10px] font-mono font-bold text-slate-600 dark:text-slate-300">
+                        {driveQuota.percentUsed.toFixed(0)}%
+                      </span>
+                    </div>
+                    <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden my-1">
+                      <div
+                        style={{ width: `${Math.min(100, Math.max(2, driveQuota.percentUsed))}%` }}
+                        className={`h-full rounded-full transition-all ${
+                          driveQuota.level === 'full' || driveQuota.level === 'critical'
+                            ? 'bg-rose-500'
+                            : driveQuota.level === 'warning'
+                            ? 'bg-amber-500'
+                            : 'bg-emerald-500'
+                        }`}
+                      />
+                    </div>
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono block">
+                      {(driveQuota.usageBytes / 1024 ** 3).toFixed(2)} / {(driveQuota.limitBytes / 1024 ** 3).toFixed(1)} GB
+                    </span>
+                  </div>
+                </div>
+              )}
+
               <div className="hidden sm:flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-blue-50/80 dark:bg-blue-950/60 border border-blue-200/80 dark:border-blue-800 text-xs text-blue-700 dark:text-blue-300 font-medium">
                 <span>New Case:</span>
                 <kbd className="text-[10px] bg-white dark:bg-slate-900 px-2 py-0.5 rounded-lg border border-blue-300 dark:border-blue-700 font-mono font-bold shadow-xs">
@@ -566,6 +671,55 @@ export const App: React.FC = () => {
             </div>
           </div>
         </div>
+
+        {/* Google Drive Storage Warning Banner (>= 80% used) */}
+        {driveQuota && driveQuota.level !== 'ok' && !isQuotaBannerDismissed && (
+          <div
+            className={`mb-5 rounded-2xl p-4 border shadow-sm flex items-start justify-between gap-3 animate-slide-down ${
+              driveQuota.level === 'warning'
+                ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700/60 text-amber-900 dark:text-amber-200'
+                : 'bg-rose-50 dark:bg-rose-950/50 border-rose-300 dark:border-rose-700/60 text-rose-900 dark:text-rose-200'
+            }`}
+          >
+            <div className="flex items-start gap-3">
+              <AlertTriangle
+                className={`w-5 h-5 shrink-0 mt-0.5 ${
+                  driveQuota.level === 'warning'
+                    ? 'text-amber-600 dark:text-amber-400'
+                    : 'text-rose-600 dark:text-rose-400'
+                }`}
+              />
+              <div className="text-xs sm:text-sm leading-relaxed">
+                <p className="font-extrabold">
+                  {driveQuota.level === 'full'
+                    ? 'Google Drive Storage Full (15GB Limit Reached)'
+                    : driveQuota.level === 'critical'
+                    ? 'CRITICAL: Google Drive Storage Halos Puno Na!'
+                    : 'WARNING: Malapit Nang Mapuno ang 15GB Google Drive Storage'}
+                </p>
+                <p className="text-xs mt-0.5 opacity-90">
+                  Used:{' '}
+                  <span className="font-mono font-bold">
+                    {(driveQuota.usageBytes / 1024 ** 3).toFixed(2)} GB / {(driveQuota.limitBytes / 1024 ** 3).toFixed(2)} GB ({driveQuota.percentUsed.toFixed(1)}%)
+                  </span>{' '}
+                  • Remaining:{' '}
+                  <span className="font-mono font-bold">
+                    {(driveQuota.remainingBytes / 1024 ** 3).toFixed(2)} GB
+                  </span>
+                  . Mag-empty ng Google Drive Trash, magbura ng lumang files, o mag-upgrade ng Google One storage bago tuluyang mapuno.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsQuotaBannerDismissed(true)}
+              className="p-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+              aria-label="Dismiss storage warning"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
 
         {/* CCPS KPI Metrics Summary Cards */}
         <MetricsCards
@@ -700,6 +854,7 @@ export const App: React.FC = () => {
         onSave={handleCreateOrUpdateCase}
         editRecord={editingRecord}
         nextCaseId={nextCaseId}
+        driveQuota={driveQuota}
       />
 
       {/* PDF Viewer Side-Drawer / Modal */}
@@ -746,6 +901,47 @@ export const App: React.FC = () => {
         onNotify={showToast}
         onLogout={handleLogout}
       />
+
+      {/* Floating Download Progress Card */}
+      {downloadProgress && (
+        <div className="fixed bottom-20 sm:bottom-6 right-4 left-4 sm:left-auto sm:w-80 z-50 p-3.5 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-blue-200 dark:border-blue-700/60 shadow-2xl animate-slide-up">
+          <div className="flex items-center justify-between gap-2 text-xs mb-1.5">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
+                <Download className="w-3.5 h-3.5 animate-bounce" />
+              </div>
+              <div className="min-w-0">
+                <p className="font-bold text-slate-900 dark:text-white truncate">
+                  {downloadProgress.transfer.stage === 'preparing'
+                    ? 'Preparing Download...'
+                    : 'Downloading PDF...'}
+                </p>
+                <p className="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate">
+                  {downloadProgress.fileName}
+                </p>
+              </div>
+            </div>
+            <span className="font-mono font-extrabold text-emerald-600 dark:text-emerald-400 shrink-0">
+              {downloadProgress.transfer.percent}%
+            </span>
+          </div>
+
+          <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+            <div
+              style={{ width: `${downloadProgress.transfer.percent}%` }}
+              className="h-full rounded-full bg-gradient-to-r from-emerald-500 via-teal-500 to-blue-600 transition-all duration-150"
+            />
+          </div>
+
+          <div className="flex items-center justify-between text-[10px] font-mono text-slate-500 dark:text-slate-400 mt-1.5">
+            <span>
+              {formatFileSize(downloadProgress.transfer.loadedBytes)} /{' '}
+              {formatFileSize(downloadProgress.transfer.totalBytes)}
+            </span>
+            <span>{downloadProgress.caseId}</span>
+          </div>
+        </div>
+      )}
 
       {/* Stackable Animated Toast Container */}
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />

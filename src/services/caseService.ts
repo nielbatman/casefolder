@@ -5,6 +5,23 @@ import { blobToDataUrl } from '../utils/pdfGenerator';
 
 const STORAGE_KEY = 'ccps_caloocan_case_dossiers_v2';
 
+export interface DriveQuotaInfo {
+  limitBytes: number;
+  usageBytes: number;
+  usageInDriveBytes: number;
+  usageInDriveTrashBytes: number;
+  remainingBytes: number;
+  percentUsed: number;
+  level: 'ok' | 'warning' | 'critical' | 'full';
+}
+
+export interface TransferProgress {
+  loadedBytes: number;
+  totalBytes: number;
+  percent: number;
+  stage: 'preparing' | 'transferring' | 'finalizing';
+}
+
 export class CaseService {
   private static isSupabaseActive = false;
   private static hasCheckedConnection = false;
@@ -325,7 +342,11 @@ export class CaseService {
     }
   }
 
-  public static async resolveAttachmentUrl(attachment: PdfAttachment, caseRecordId?: string): Promise<string> {
+  public static async resolveAttachmentUrl(
+    attachment: PdfAttachment,
+    caseRecordId?: string,
+    onProgress?: (progress: TransferProgress) => void
+  ): Promise<string> {
     const rawUrl = attachment.url || '';
 
     const driveFileId =
@@ -333,6 +354,13 @@ export class CaseService {
       (rawUrl.startsWith('gdrive://') ? rawUrl.replace('gdrive://', '') : undefined);
 
     if (driveFileId) {
+      onProgress?.({
+        loadedBytes: 0,
+        totalBytes: attachment.size || 0,
+        percent: 5,
+        stage: 'preparing',
+      });
+
       const { data: sessionData } = await supabase.auth.getSession();
       const token = sessionData.session?.access_token;
       if (!token) {
@@ -358,8 +386,52 @@ export class CaseService {
         throw new Error(errBody.error || 'Unable to load PDF from Google Drive.');
       }
 
+      const headerLen = Number(res.headers.get('content-length') || 0);
+      const totalBytes = headerLen > 0 ? headerLen : attachment.size || 0;
+
+      if (res.body && onProgress) {
+        const reader = res.body.getReader();
+        const chunks: BlobPart[] = [];
+        let receivedBytes = 0;
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value) {
+            chunks.push(value);
+            receivedBytes += value.byteLength;
+            const percent =
+              totalBytes > 0
+                ? Math.min(98, Math.max(8, Math.round((receivedBytes / totalBytes) * 100)))
+                : 50;
+            onProgress({
+              loadedBytes: receivedBytes,
+              totalBytes: totalBytes || receivedBytes,
+              percent,
+              stage: 'transferring',
+            });
+          }
+        }
+
+        onProgress({
+          loadedBytes: receivedBytes,
+          totalBytes: totalBytes || receivedBytes,
+          percent: 100,
+          stage: 'finalizing',
+        });
+
+        const pdfBlob = new Blob(chunks, { type: 'application/pdf' });
+        return URL.createObjectURL(pdfBlob);
+      }
+
       const buffer = await res.arrayBuffer();
       const pdfBlob = new Blob([buffer], { type: 'application/pdf' });
+      onProgress?.({
+        loadedBytes: pdfBlob.size,
+        totalBytes: pdfBlob.size,
+        percent: 100,
+        stage: 'finalizing',
+      });
       return URL.createObjectURL(pdfBlob);
     }
 
@@ -390,14 +462,115 @@ export class CaseService {
     return rawUrl;
   }
 
+  public static async getGoogleDriveQuota(): Promise<DriveQuotaInfo | null> {
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (!token) return null;
+
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/drive-storage`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          apikey: SUPABASE_ANON_KEY,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ action: 'quota' }),
+      });
+
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        console.warn('[GDrive Quota] Failed:', res.status, errText);
+        return null;
+      }
+
+      const data = await res.json();
+      if (typeof data?.limitBytes !== 'number' || typeof data?.usageBytes !== 'number') {
+        console.warn('[GDrive Quota] Unexpected payload:', data);
+        return null;
+      }
+
+      return data as DriveQuotaInfo;
+    } catch (err) {
+      console.warn('[GDrive Quota] Error:', err);
+      return null;
+    }
+  }
+
+  private static uploadFileWithXhr(
+    uploadUrl: string,
+    file: File,
+    onProgress?: (progress: TransferProgress) => void
+  ): Promise<{ id?: string }> {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('PUT', uploadUrl, true);
+      xhr.setRequestHeader('Content-Type', file.type || 'application/pdf');
+
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable && event.total > 0) {
+          const pct = Math.min(98, Math.max(10, Math.round((event.loaded / event.total) * 100)));
+          onProgress?.({
+            loadedBytes: event.loaded,
+            totalBytes: event.total,
+            percent: pct,
+            stage: 'transferring',
+          });
+        }
+      };
+
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          onProgress?.({
+            loadedBytes: file.size,
+            totalBytes: file.size,
+            percent: 100,
+            stage: 'finalizing',
+          });
+          try {
+            resolve(JSON.parse(xhr.responseText || '{}'));
+          } catch {
+            reject(new Error('Google Drive returned an invalid response.'));
+          }
+          return;
+        }
+
+        const errText = xhr.responseText || '';
+        if (xhr.status === 403 && errText.toLowerCase().includes('storagequotaexceeded')) {
+          reject(
+            new Error(
+              'Google Drive storage is full (limit reached). Please empty Google Drive Trash, delete old files, or upgrade storage.'
+            )
+          );
+          return;
+        }
+        reject(new Error(`Google Drive file upload failed (${xhr.status}): ${errText}`));
+      };
+
+      xhr.onerror = () => {
+        reject(new Error('Network error while uploading PDF to Google Drive.'));
+      };
+
+      xhr.send(file);
+    });
+  }
+
   private static async tryUploadToGoogleDrive(
     file: File,
     caseId: string,
-    caseRecordId?: string
+    caseRecordId?: string,
+    onProgress?: (progress: TransferProgress) => void
   ): Promise<PdfAttachment | null> {
     const { data: sessionData } = await supabase.auth.getSession();
     const token = sessionData.session?.access_token;
     if (!token) return null;
+
+    onProgress?.({
+      loadedBytes: 0,
+      totalBytes: file.size,
+      percent: 5,
+      stage: 'preparing',
+    });
 
     let initRes: Response;
     try {
@@ -440,20 +613,7 @@ export class CaseService {
       throw new Error('Google Drive upload session URL missing.');
     }
 
-    const uploadRes = await fetch(uploadUrl, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': file.type || 'application/pdf',
-      },
-      body: file,
-    });
-
-    if (!uploadRes.ok) {
-      const uploadErrText = await uploadRes.text().catch(() => '');
-      throw new Error(`Google Drive file upload failed (${uploadRes.status}): ${uploadErrText}`);
-    }
-
-    const uploadedFile = await uploadRes.json();
+    const uploadedFile = await this.uploadFileWithXhr(uploadUrl, file, onProgress);
     if (!uploadedFile?.id) {
       throw new Error('Google Drive upload completed without returning a file ID.');
     }
@@ -475,7 +635,8 @@ export class CaseService {
   public static async processUploadedPdf(
     file: File,
     caseId: string,
-    caseRecordId?: string
+    caseRecordId?: string,
+    onProgress?: (progress: TransferProgress) => void
   ): Promise<PdfAttachment> {
     if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
       throw new Error('Invalid file format. Only PDF documents are allowed.');
@@ -487,11 +648,23 @@ export class CaseService {
     }
 
     if (this.isSupabaseActive) {
-      const driveAttachment = await this.tryUploadToGoogleDrive(file, caseId, caseRecordId);
+      const driveAttachment = await this.tryUploadToGoogleDrive(
+        file,
+        caseId,
+        caseRecordId,
+        onProgress
+      );
       if (driveAttachment) {
         return driveAttachment;
       }
     }
+
+    onProgress?.({
+      loadedBytes: Math.round(file.size * 0.4),
+      totalBytes: file.size,
+      percent: 40,
+      stage: 'transferring',
+    });
 
     let cloudUrl: string | undefined;
     let storagePath: string | undefined;
@@ -521,6 +694,12 @@ export class CaseService {
     }
 
     const dataUrl = await blobToDataUrl(file);
+    onProgress?.({
+      loadedBytes: file.size,
+      totalBytes: file.size,
+      percent: 100,
+      stage: 'finalizing',
+    });
 
     return {
       id: `att-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,

@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import type { CaseRecord, CaseStatus, PdfAttachment, SuspectStatus } from '../types/case';
-import { CaseService } from '../services/caseService';
+import { CaseService, type DriveQuotaInfo, type TransferProgress } from '../services/caseService';
 import { formatFileSize, generateOfficialCasePdf } from '../utils/pdfGenerator';
 import { IocSearchSelect } from './IocSearchSelect';
 import {
@@ -141,6 +141,7 @@ interface CaseFormModalProps {
   onSave: (caseData: Partial<CaseRecord>, newPdfs: PdfAttachment[]) => Promise<void>;
   editRecord?: CaseRecord | null;
   nextCaseId: string;
+  driveQuota?: DriveQuotaInfo | null;
 }
 
 export const CaseFormModal: React.FC<CaseFormModalProps> = ({
@@ -149,6 +150,7 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
   onSave,
   editRecord,
   nextCaseId,
+  driveQuota = null,
 }) => {
   const isEditing = Boolean(editRecord);
 
@@ -179,6 +181,12 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
   const [isDragging, setIsDragging] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [isProcessingPdf, setIsProcessingPdf] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<{
+    fileName: string;
+    fileIndex: number;
+    totalFiles: number;
+    transfer: TransferProgress;
+  } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Validation Errors
@@ -327,10 +335,25 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
           throw new Error(`"${file.name}" exceeds the 25MB maximum size limit.`);
         }
 
+        setUploadProgress({
+          fileName: file.name,
+          fileIndex: i + 1,
+          totalFiles: files.length,
+          transfer: { loadedBytes: 0, totalBytes: file.size, percent: 2, stage: 'preparing' },
+        });
+
         const attachment = await CaseService.processUploadedPdf(
           file,
           caseId || 'CCPS-TEMP',
-          editRecord?.id
+          editRecord?.id,
+          (transfer) => {
+            setUploadProgress({
+              fileName: file.name,
+              fileIndex: i + 1,
+              totalFiles: files.length,
+              transfer,
+            });
+          }
         );
         attachment.document_type =
           hasExistingFiles || isEditing || i > 0 ? 'Progress Report' : 'General Case Folder';
@@ -343,6 +366,7 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
       setUploadError(msg);
     } finally {
       setIsProcessingPdf(false);
+      setUploadProgress(null);
     }
   };
 
@@ -800,6 +824,30 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
               </button>
             </div>
 
+            {driveQuota && driveQuota.level !== 'ok' && (
+              <div
+                className={`mb-2.5 p-3 rounded-xl border text-xs flex items-start gap-2 ${
+                  driveQuota.level === 'warning'
+                    ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700/60 text-amber-900 dark:text-amber-200'
+                    : 'bg-rose-50 dark:bg-rose-950/50 border-rose-300 dark:border-rose-700/60 text-rose-800 dark:text-rose-200'
+                }`}
+              >
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-bold">
+                    {driveQuota.level === 'full'
+                      ? 'Google Drive Storage Full!'
+                      : driveQuota.level === 'critical'
+                      ? 'Google Drive Storage Almost Full!'
+                      : 'Google Drive Storage Warning:'}
+                  </span>{' '}
+                  {(driveQuota.usageBytes / 1024 ** 3).toFixed(2)} GB /{' '}
+                  {(driveQuota.limitBytes / 1024 ** 3).toFixed(2)} GB used (
+                  {driveQuota.percentUsed.toFixed(1)}%).
+                </div>
+              </div>
+            )}
+
             {/* Dropzone container */}
             <div
               onDragOver={handleDragOver}
@@ -839,6 +887,45 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
                 </div>
               </div>
             </div>
+
+            {/* Live Upload Progress Bar */}
+            {isProcessingPdf && uploadProgress && (
+              <div className="mt-3 p-3.5 rounded-2xl bg-blue-50/90 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-700/60 shadow-xs animate-fade-in">
+                <div className="flex items-center justify-between gap-2 text-xs mb-1.5">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600 dark:text-blue-400 shrink-0" />
+                    <span className="font-bold text-slate-900 dark:text-white truncate">
+                      {uploadProgress.transfer.stage === 'preparing'
+                        ? 'Preparing upload:'
+                        : uploadProgress.transfer.stage === 'finalizing'
+                        ? 'Finalizing:'
+                        : `Uploading${uploadProgress.totalFiles > 1 ? ` (${uploadProgress.fileIndex}/${uploadProgress.totalFiles})` : ''}:`}{' '}
+                      <span className="font-semibold text-blue-700 dark:text-blue-300">
+                        {uploadProgress.fileName}
+                      </span>
+                    </span>
+                  </div>
+                  <span className="font-mono font-extrabold text-blue-700 dark:text-blue-300 shrink-0">
+                    {uploadProgress.transfer.percent}%
+                  </span>
+                </div>
+
+                <div className="w-full h-2.5 rounded-full bg-blue-100 dark:bg-slate-800 overflow-hidden">
+                  <div
+                    style={{ width: `${uploadProgress.transfer.percent}%` }}
+                    className="h-full rounded-full bg-gradient-to-r from-blue-600 via-indigo-500 to-emerald-500 transition-all duration-150"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between text-[10px] font-mono text-slate-500 dark:text-slate-400 mt-1.5">
+                  <span>
+                    {formatFileSize(uploadProgress.transfer.loadedBytes)} /{' '}
+                    {formatFileSize(uploadProgress.transfer.totalBytes)}
+                  </span>
+                  <span>Google Drive Secure Transfer</span>
+                </div>
+              </div>
+            )}
 
             {uploadError && (
               <p className="text-xs text-rose-600 dark:text-rose-400 mt-2 flex items-center gap-1.5 p-2 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/50">
