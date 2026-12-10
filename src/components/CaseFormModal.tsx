@@ -33,21 +33,69 @@ export const PNP_STANDARD_CRIMES = [
 ] as const;
 
 export const CCPS_IOC_ROSTER = [
-  'PMSg Rodriguez',
-  'PSSg Gapiangao',
-  'Pat Jomoc',
-  'PSSg Laceda',
-  'PSSg Gavilan',
-  'PCpl Getalado',
-  'PSSg Dionaldo',
-  'PSSg Albores',
-  'PSSg Gamboa',
-  'PSSg Ceria',
-  'PSSg Olipares',
-  'PSSg Viado',
-  'PSSg Ramirez',
+  'PSSg Dennis P Cano',
+  'PSSg Arbie N Peralta',
+  'PSSg Ariel T Dela Cruz',
+  'PSSg Jeffrey L Dionaldo',
+  'PSSg Karl B Piggangay',
+  'PMSg Jenny Ryan G Rodriguez',
+  'PMSg Jaypee S Alarcon',
+  'PCpl Denver S Flores',
+  'PSSg Joemar A Panigbatan',
+  'PSSg Froilan C Dela Rosa',
+  'PSSg Dennis Michael B Natividad',
+  'PSSg Von Ryan M Diocareza',
+  'PSSg Rocelyn R Benedicto',
+  'PSSg Shirlyn M De Paz',
+  'PSSg JAymee G Felipe',
+  'PCpl Russel B Fernandez',
+  'PCpl Esteephanie J Pascua',
+  'PSSg Marvin V Gapiangao',
+  'PMSg Michael O Formento',
+  'PCpl Ahmer Diusseff R Marquez',
+  'PSSg Randy A Magastino',
+  'PMSg Armando O Bere',
+  'PSSg Analyn T Ballogan',
+  'PSSg Genevive P Huagon',
+  'PSSg Janette I Pagallaman',
+  'PSSg Katrina P Paran',
+  'PEMS Melanie O Politud',
+  'PSMS Marvin V Doctor',
+  'PSSg Jomar T Ceria',
+  'PSSg Allan A Saluta',
+  'PSSg Manuel T Enmil',
+  'Pat Dee Jay G Lalimarmo',
+  'Pat Niño M Jomoc',
+  'PSSg Edgar T Viado',
+  'PSSg Romnick M Laceda',
+  'PSMS Mark Andrew S Bartolome',
+  'PSSg Ryan C Ocampo',
+  'PSSg Van Anthony L Albores',
+  'PSSg Joemer B Olipares',
+  'PSSg William T Ramirez',
+  'PSSg June O Gavilan',
+  'PMSg Joselito S Custodio',
+  'PSSg Jeftee D Tomilas',
+  'PSSg Christian M Marciano',
+  'PSSg Gilbert P Pascua',
+  'Pat Michael William D Fauvel',
+  'PMSg Mary Joyce B Apada',
+  'PSSg Jerson T Gamboa',
+  'PCpl Jay-Pee B Getalado',
+  'Pat Michael M Ciego',
+  'PMSg June B Villaruz',
+  'Pat Maria Jenica R Gumarang',
+  'PCpl Ramrod P Reyes',
+  'PSSg Regner S Tolentino',
+  'PSSg Bayani B Auditor',
+  'PSSg Emmanuel C Garcia',
+  'PMSg Andrew E Cerdon',
+  'PSSg Nodie O Bayhon',
+  'PMSg Michael O Olpindo',
   'Others',
 ] as const;
+
+const DEFAULT_IOC = CCPS_IOC_ROSTER[0];
 
 const ATTACHMENT_DOCUMENT_TYPES: NonNullable<PdfAttachment['document_type']>[] = [
   'General Case Folder',
@@ -68,12 +116,12 @@ export interface IocFormEntry {
 
 export const parseIocsFromRecord = (raw?: string): IocFormEntry[] => {
   if (!raw || !raw.trim()) {
-    return [{ id: 'ioc-1', selectedIoc: 'PMSg Rodriguez', customIoc: '' }];
+    return [{ id: 'ioc-1', selectedIoc: DEFAULT_IOC, customIoc: '' }];
   }
   // Split by comma, slash, or semicolon
   const parts = raw.split(/[,;/]+/).map((s) => s.trim()).filter(Boolean);
   if (parts.length === 0) {
-    return [{ id: 'ioc-1', selectedIoc: 'PMSg Rodriguez', customIoc: '' }];
+    return [{ id: 'ioc-1', selectedIoc: DEFAULT_IOC, customIoc: '' }];
   }
   return parts.map((name, idx) => {
     const matched = CCPS_IOC_ROSTER.find(
@@ -118,7 +166,7 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
 
   // Multiple IOC Support (Investigator-on-Case list)
   const [iocList, setIocList] = useState<IocFormEntry[]>([
-    { id: 'ioc-1', selectedIoc: 'PMSg Rodriguez', customIoc: '' },
+    { id: 'ioc-1', selectedIoc: DEFAULT_IOC, customIoc: '' },
   ]);
 
   const [status, setStatus] = useState<CaseStatus>('Solved');
@@ -142,7 +190,7 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
     const selectedValues = new Set(iocList.map((item) => item.selectedIoc));
     const nextAvailable =
       CCPS_IOC_ROSTER.find((officer) => officer !== 'Others' && !selectedValues.has(officer)) ||
-      'PMSg Rodriguez';
+      DEFAULT_IOC;
     setIocList((prev) => [
       ...prev,
       {
@@ -224,7 +272,7 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
         setVictimName('');
         setSuspectName('');
         setSuspectStatus('Arrested / Inquested');
-        setIocList([{ id: `ioc-init-${Date.now()}`, selectedIoc: 'PMSg Rodriguez', customIoc: '' }]);
+        setIocList([{ id: `ioc-init-${Date.now()}`, selectedIoc: DEFAULT_IOC, customIoc: '' }]);
         setStatus('Solved');
         setSummary('');
         setExistingAttachments([]);
