@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import type { CaseRecord, CaseStatus, PdfAttachment, SuspectStatus } from '../types/case';
 import { CaseService } from '../services/caseService';
 import { formatFileSize, generateOfficialCasePdf } from '../utils/pdfGenerator';
+import { IocSearchSelect } from './IocSearchSelect';
 import {
   X,
   UploadCloud,
@@ -701,21 +702,11 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
                 {iocList.map((iocItem) => (
                   <div key={iocItem.id} className="space-y-1.5">
                     <div className="flex items-center gap-2">
-                      <select
+                      <IocSearchSelect
                         value={iocItem.selectedIoc}
-                        onChange={(e) => handleUpdateIoc(iocItem.id, 'selectedIoc', e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-300 dark:border-slate-700/80 text-slate-900 dark:text-white text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white dark:focus:bg-slate-950 shadow-xs cursor-pointer"
-                      >
-                        {CCPS_IOC_ROSTER.map((officer) => (
-                          <option
-                            key={officer}
-                            value={officer}
-                            className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100 font-medium py-1"
-                          >
-                            {officer}
-                          </option>
-                        ))}
-                      </select>
+                        options={CCPS_IOC_ROSTER}
+                        onChange={(selected) => handleUpdateIoc(iocItem.id, 'selectedIoc', selected)}
+                      />
 
                       {iocList.length > 1 && (
                         <button
