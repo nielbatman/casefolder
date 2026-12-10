@@ -276,14 +276,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           {/* Logo & Identity */}
           <div className="flex flex-col items-center text-center mb-6">
             <div className="relative mb-3.5 group">
-              <div className="w-20 h-20 rounded-2xl bg-white border-2 border-blue-500 shadow-xl p-3 flex items-center justify-center transition-transform group-hover:scale-105">
+              <div className="absolute -inset-1.5 rounded-full bg-gradient-to-tr from-blue-600/30 via-amber-400/30 to-cyan-400/30 blur-md opacity-75 group-hover:opacity-100 transition-opacity pointer-events-none" />
+              <div className="relative w-28 h-28 rounded-full flex items-center justify-center transition-transform duration-300 group-hover:scale-105">
                 <img
                   src="/folder.png"
                   alt="Caloocan Police Case Docket Logo"
-                  className="w-full h-full object-contain"
+                  className="w-full h-full object-contain drop-shadow-[0_8px_18px_rgba(11,27,53,0.45)]"
                 />
               </div>
-              <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-emerald-500 border-2 border-slate-950 rounded-full" />
             </div>
 
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/80 dark:text-blue-300 dark:border-blue-600/40 text-[11px] font-mono uppercase font-bold tracking-wider mb-1.5">

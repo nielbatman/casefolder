@@ -57,6 +57,7 @@ export interface CaseFilter {
   status: CaseStatus | 'All';
   priority?: CasePriority | 'All';
   category: string | 'All';
+  ioc?: string | 'All';
   barangay: string | 'All';
   dateFrom: string;
   dateTo: string;

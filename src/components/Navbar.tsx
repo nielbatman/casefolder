@@ -40,13 +40,12 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* PNP Caloocan City Police Station Official Identity */}
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
-            <div className="relative flex items-center justify-center w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-white border-2 border-amber-400 dark:border-amber-500/80 shadow-md shadow-amber-500/10 p-1 sm:p-1.5 overflow-hidden shrink-0">
+            <div className="relative flex items-center justify-center w-11 h-11 sm:w-12 sm:h-12 rounded-full shrink-0">
               <img
                 src="/folder.png"
                 alt="CCPS Case Folder Icon"
-                className="w-full h-full object-contain"
+                className="w-full h-full object-contain drop-shadow-[0_3px_8px_rgba(11,27,53,0.28)]"
               />
-              <div className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 sm:w-3 sm:h-3 bg-emerald-500 border-2 border-white dark:border-slate-950 rounded-full" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">

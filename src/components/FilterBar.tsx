@@ -1,5 +1,6 @@
 import React from 'react';
 import type { CaseFilter, ViewMode, CaseStatus } from '../types/case';
+import { IocSearchSelect } from './IocSearchSelect';
 import { 
   Search, 
   SlidersHorizontal, 
@@ -26,6 +27,8 @@ interface FilterBarProps {
   onOpenMobileDrawer: () => void;
   deletedCount?: number;
   statusCounts?: StatusCounts;
+  iocOptions?: string[];
+  iocCounts?: Record<string, number>;
 }
 
 export const FilterBar: React.FC<FilterBarProps> = ({
@@ -35,6 +38,8 @@ export const FilterBar: React.FC<FilterBarProps> = ({
   onViewModeChange,
   onOpenMobileDrawer,
   statusCounts = {},
+  iocOptions = [],
+  iocCounts,
 }) => {
   const statusOptions: { label: string; value: CaseStatus | 'All'; count?: number; activeClass: string }[] = [
     { 
@@ -67,6 +72,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
     filters.searchQuery !== '' || 
     filters.status !== 'All' || 
     (filters.category && filters.category !== 'All') ||
+    (filters.ioc && filters.ioc !== 'All') ||
     filters.dateFrom !== '' || 
     filters.dateTo !== '';
 
@@ -76,6 +82,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
       searchQuery: '',
       status: 'All',
       category: 'All',
+      ioc: 'All',
       barangay: 'All',
       dateFrom: '',
       dateTo: '',
@@ -86,7 +93,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
     <div className="flex flex-col gap-3.5 mb-6">
       
       {/* Top Filter Container */}
-      <div className="p-3 sm:p-3.5 rounded-2xl bg-white/90 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/90 dark:border-slate-800 shadow-md shadow-slate-200/50 dark:shadow-none flex flex-wrap items-center justify-between gap-3">
+      <div className="relative z-30 p-3 sm:p-3.5 rounded-2xl bg-white/90 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/90 dark:border-slate-800 shadow-md shadow-slate-200/50 dark:shadow-none flex flex-wrap items-center justify-between gap-3">
         
         {/* Search Input Box */}
         <div className="relative flex-1 min-w-[280px]">
@@ -111,7 +118,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
         </div>
 
         {/* Action Controls & Toggles */}
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap w-full lg:w-auto">
           
           {/* Mobile Filter Button */}
           <button
@@ -124,6 +131,18 @@ export const FilterBar: React.FC<FilterBarProps> = ({
               <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse" />
             )}
           </button>
+
+          {/* IOC Filter Selector (Searchable roster list like the Form) */}
+          <div className="flex-1 min-w-[160px] sm:flex-none sm:w-56">
+            <IocSearchSelect
+              value={filters.ioc || 'All'}
+              options={iocOptions}
+              onChange={(selectedIoc) => onFilterChange({ ...filters, ioc: selectedIoc })}
+              allOptionLabel="All IOCs"
+              variant="filter"
+              counts={iocCounts}
+            />
+          </div>
 
           {/* Crime Category Selector (Desktop) */}
           <div className="hidden lg:flex items-center bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-700/80 rounded-xl px-3 py-2 text-xs shadow-inner">

@@ -19,7 +19,7 @@ import { FilterDrawer } from './components/FilterDrawer';
 import { CaseTable } from './components/CaseTable';
 import { CaseGrid } from './components/CaseGrid';
 import { Pagination } from './components/Pagination';
-import { CaseFormModal } from './components/CaseFormModal';
+import { CaseFormModal, CCPS_IOC_ROSTER } from './components/CaseFormModal';
 import { PdfViewerModal } from './components/PdfViewerModal';
 import { DeleteModal } from './components/DeleteModal';
 import { SupabaseModal } from './components/SupabaseModal';
@@ -65,6 +65,7 @@ export const App: React.FC = () => {
     searchQuery: '',
     status: 'All',
     category: 'All',
+    ioc: 'All',
     barangay: 'All',
     dateFrom: '',
     dateTo: '',
@@ -424,6 +425,38 @@ export const App: React.FC = () => {
     }
   };
 
+  const { iocOptions, iocCounts } = useMemo(() => {
+    const counts: Record<string, number> = {};
+    const optionSet = new Set<string>(
+      CCPS_IOC_ROSTER.filter((name) => name !== 'Others')
+    );
+
+    for (const c of cases) {
+      if (c.deleted_at || !c.ioc_name) continue;
+      const parts = c.ioc_name
+        .split(/[,;/]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const seenInCase = new Set<string>();
+
+      for (const rawName of parts) {
+        const canonical =
+          Array.from(optionSet).find((opt) => opt.toLowerCase() === rawName.toLowerCase()) ||
+          rawName;
+        optionSet.add(canonical);
+        if (!seenInCase.has(canonical)) {
+          counts[canonical] = (counts[canonical] || 0) + 1;
+          seenInCase.add(canonical);
+        }
+      }
+    }
+
+    return {
+      iocOptions: Array.from(optionSet),
+      iocCounts: counts,
+    };
+  }, [cases]);
+
   const filteredCases = useMemo(() => {
     return cases
       .filter((c) => {
@@ -445,6 +478,18 @@ export const App: React.FC = () => {
 
         if (filters.status !== 'All' && c.status !== filters.status) {
           return false;
+        }
+
+        if (filters.ioc && filters.ioc !== 'All') {
+          const targetIoc = filters.ioc.trim().toLowerCase();
+          const caseIocs = (c.ioc_name || '')
+            .split(/[,;/]+/)
+            .map((s) => s.trim().toLowerCase())
+            .filter(Boolean);
+          const matchesIoc =
+            caseIocs.some((name) => name === targetIoc) ||
+            (c.ioc_name || '').toLowerCase().includes(targetIoc);
+          if (!matchesIoc) return false;
         }
 
         if (filters.category && filters.category !== 'All') {
@@ -504,7 +549,7 @@ export const App: React.FC = () => {
     return (
       <div className={`min-h-screen flex flex-col items-center justify-center p-4 transition-colors duration-200 ${theme === 'dark' ? 'bg-[#0B0F17] text-white' : 'bg-[#F8FAFC] text-slate-800'
         }`}>
-        <div className="w-16 h-16 rounded-2xl bg-white border-2 border-blue-500 p-2.5 shadow-xl animate-pulse flex items-center justify-center mb-4">
+        <div className="w-24 h-24 rounded-full drop-shadow-2xl animate-pulse flex items-center justify-center mb-4">
           <img src="/folder.png" alt="CCPS Logo" className="w-full h-full object-contain" />
         </div>
         <p className="text-xs font-mono text-slate-500 dark:text-slate-400">Initializing Caloocan City Police Station Terminal...</p>
@@ -735,6 +780,8 @@ export const App: React.FC = () => {
           viewMode={viewMode}
           onViewModeChange={setViewMode}
           onOpenMobileDrawer={() => setIsFilterDrawerOpen(true)}
+          iocOptions={iocOptions}
+          iocCounts={iocCounts}
           statusCounts={{
             all: cases.filter((c) => !c.deleted_at).length,
             solved: cases.filter((c) => !c.deleted_at && c.status === 'Solved').length,
@@ -879,6 +926,8 @@ export const App: React.FC = () => {
         onClose={() => setIsFilterDrawerOpen(false)}
         filters={filters}
         onFilterChange={setFilters}
+        iocOptions={iocOptions}
+        iocCounts={iocCounts}
       />
 
       {/* Supabase Connection & SQL Setup Modal */}

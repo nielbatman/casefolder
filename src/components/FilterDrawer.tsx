@@ -1,5 +1,6 @@
 import React from 'react';
 import type { CaseFilter, CaseStatus } from '../types/case';
+import { IocSearchSelect } from './IocSearchSelect';
 import { X, Check } from 'lucide-react';
 
 interface FilterDrawerProps {
@@ -7,6 +8,8 @@ interface FilterDrawerProps {
   onClose: () => void;
   filters: CaseFilter;
   onFilterChange: (filters: CaseFilter) => void;
+  iocOptions?: string[];
+  iocCounts?: Record<string, number>;
 }
 
 export const FilterDrawer: React.FC<FilterDrawerProps> = ({
@@ -14,6 +17,8 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
   onClose,
   filters,
   onFilterChange,
+  iocOptions = [],
+  iocCounts,
 }) => {
   if (!isOpen) return null;
 
@@ -68,6 +73,21 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
           </div>
 
 
+          {/* IOC Filter */}
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-400 mb-2">
+              Investigator-on-Case (IOC)
+            </label>
+            <IocSearchSelect
+              value={filters.ioc || 'All'}
+              options={iocOptions}
+              onChange={(selectedIoc) => onFilterChange({ ...filters, ioc: selectedIoc })}
+              allOptionLabel="All IOCs"
+              variant="filter"
+              counts={iocCounts}
+            />
+          </div>
+
           {/* Date Committed Range */}
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-400 mb-2">
@@ -105,6 +125,7 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
                 ...filters,
                 status: 'All',
                 category: 'All',
+                ioc: 'All',
                 dateFrom: '',
                 dateTo: '',
                 searchQuery: '',

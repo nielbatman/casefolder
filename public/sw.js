@@ -1,11 +1,14 @@
-const CACHE_NAME = 'ccps-casefolder-v2';
+const CACHE_NAME = 'ccps-casefolder-v3';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
   '/manifest.json',
+  '/folder.png',
   '/case-file.png',
   '/icons/icon-192.png',
-  '/icons/icon-512.png'
+  '/icons/icon-512.png',
+  '/icons/icon-maskable-192.png',
+  '/icons/icon-maskable-512.png'
 ];
 
 self.addEventListener('install', (event) => {
