@@ -10,7 +10,6 @@ import {
   User,
   Eye,
   EyeOff,
-  Shield,
   ShieldCheck,
   AlertCircle,
   Loader2,
@@ -272,32 +271,45 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       )}
 
       <div className="w-full max-w-md relative z-10 animate-fade-in">
-        <div className="bg-white/95 dark:bg-slate-900/85 backdrop-blur-xl border border-slate-200 dark:border-slate-800 rounded-3xl p-7 sm:p-8 shadow-xl shadow-slate-200/50 dark:shadow-2xl">
-          {/* Logo & Identity */}
-          <div className="flex flex-col items-center text-center mb-6">
-            <div className="relative mb-3.5 group">
-              <div className="absolute -inset-1.5 rounded-full bg-gradient-to-tr from-blue-600/30 via-amber-400/30 to-cyan-400/30 blur-md opacity-75 group-hover:opacity-100 transition-opacity pointer-events-none" />
+        <div className="bg-white/95 dark:bg-slate-900/90 backdrop-blur-xl border border-slate-200 dark:border-slate-800 rounded-3xl overflow-hidden shadow-xl shadow-blue-950/15 dark:shadow-2xl">
+          {/* Official CCPS Navy & Gold Top Header Banner */}
+          <div className="relative px-6 pt-7 pb-6 bg-gradient-to-br from-[#07173E] via-[#0B2A6F] to-[#113D99] border-b-2 border-amber-400/80 flex flex-col items-center text-center overflow-hidden">
+            {/* Gold top accent stripe */}
+            <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500" />
+            <div className="absolute -top-16 -right-16 w-48 h-48 rounded-full bg-amber-400/10 blur-2xl pointer-events-none" />
+
+            <div className="relative mb-3.5 group z-10">
+              <div className="absolute -inset-2 rounded-full bg-gradient-to-tr from-amber-400/35 via-blue-400/25 to-amber-300/35 blur-md opacity-80 group-hover:opacity-100 transition-opacity pointer-events-none" />
               <div className="relative w-28 h-28 rounded-full flex items-center justify-center transition-transform duration-300 group-hover:scale-105">
                 <img
                   src="/folder.png"
                   alt="Caloocan Police Case Docket Logo"
-                  className="w-full h-full object-contain drop-shadow-[0_8px_18px_rgba(11,27,53,0.45)]"
+                  className="w-full h-full object-contain drop-shadow-[0_8px_18px_rgba(0,0,0,0.5)]"
                 />
               </div>
             </div>
 
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/80 dark:text-blue-300 dark:border-blue-600/40 text-[11px] font-mono uppercase font-bold tracking-wider mb-1.5">
-              <Shield className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
-              <span>PNP • NORTHERN POLICE DISTRICT</span>
+            <div className="relative z-10 flex items-center justify-center gap-2 flex-wrap mb-2">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-red-800/85 text-white border border-red-400/30 text-[10px] font-mono uppercase font-bold tracking-wider shadow-xs">
+                <span className="w-1.5 h-1.5 rounded-full bg-white/90 animate-ping" />
+                PHILIPPINE NATIONAL POLICE
+              </span>
+              <span className="text-amber-300/60 text-xs">•</span>
+              <span className="text-[10px] font-mono uppercase font-bold tracking-wider text-amber-300">
+                Northern Police District
+              </span>
             </div>
 
-            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+            <h1 className="relative z-10 text-xl sm:text-2xl font-black tracking-tight text-white drop-shadow-sm">
               Caloocan City Police Station
             </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <div className="relative z-10 mt-1.5 h-0.5 w-20 rounded-full bg-gradient-to-r from-transparent via-amber-400 to-transparent" />
+            <p className="relative z-10 text-xs text-blue-100/90 mt-1.5 font-medium">
               E-Case Folder • Secure Multi-User Access
             </p>
           </div>
+
+          <div className="p-6 sm:p-7">
 
           {/* Error Alert Box */}
           {errorMessage && (
@@ -358,7 +370,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full mt-2 py-3 px-4 rounded-xl font-semibold text-sm text-white bg-blue-600 hover:bg-blue-500 active:scale-[0.99] disabled:opacity-60 transition-all shadow-glow-primary border border-blue-400/30 flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full mt-2 py-3 px-4 rounded-xl font-semibold text-sm text-white bg-gradient-to-r from-[#0B2A6F] via-[#1342A8] to-[#1D4ED8] hover:from-[#0E3385] hover:to-[#2563EB] active:scale-[0.99] disabled:opacity-60 transition-all shadow-lg shadow-blue-950/25 border border-amber-400/30 flex items-center justify-center gap-2 cursor-pointer"
               >
                 {isLoading ? (
                   <>
@@ -680,6 +692,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             <p className="text-[10px] text-slate-400 dark:text-slate-500 font-mono uppercase tracking-wider">
               OFFICIAL USE ONLY • CCPS SIDMS E-CASE FOLDER
             </p>
+          </div>
           </div>
         </div>
       </div>

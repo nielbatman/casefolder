@@ -156,6 +156,8 @@ export class CaseService {
             barangay: newRecord.barangay || 'Caloocan City',
             incident_location: newRecord.incident_location || '',
             status: newRecord.status,
+            case_stage: newRecord.case_stage || null,
+            crime_classification: newRecord.crime_classification || null,
             priority: newRecord.priority || 'Standard',
             category: newRecord.category || 'General Offense',
             prosecutor_docket_no: newRecord.prosecutor_docket_no || '',
@@ -172,6 +174,11 @@ export class CaseService {
         .single();
 
       if (error) {
+        if (/case_stage|crime_classification/i.test(error.message || '')) {
+          throw new Error(
+            'Supabase table "case_folders" needs the new columns (case_stage, crime_classification). Open Cloud Database & Storage -> Copy SQL Schema and run it in Supabase SQL Editor.'
+          );
+        }
         throw new Error(error.message || 'Failed to save case folder to Supabase.');
       }
       if (data) {
@@ -218,6 +225,11 @@ export class CaseService {
       }
 
       if (error) {
+        if (/case_stage|crime_classification/i.test(error.message || '')) {
+          throw new Error(
+            'Supabase table "case_folders" needs the new columns (case_stage, crime_classification). Open Cloud Database & Storage -> Copy SQL Schema and run it in Supabase SQL Editor.'
+          );
+        }
         throw new Error(error.message || 'Failed to update case folder.');
       }
 

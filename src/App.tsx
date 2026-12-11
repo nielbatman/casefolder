@@ -65,6 +65,7 @@ export const App: React.FC = () => {
     searchQuery: '',
     status: 'All',
     category: 'All',
+    classification: 'All',
     ioc: 'All',
     barangay: 'All',
     dateFrom: '',
@@ -284,13 +285,13 @@ export const App: React.FC = () => {
       if (editingRecord) {
         const updated = await CaseService.updateCase(editingRecord.id, caseData);
         setCases((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
-        showToast('CCPS Docket Updated', `Case ${updated.case_id} was successfully updated.`, 'success');
+        showToast('Success', 'Case folder updated successfully.', 'success');
       } else {
         const created = await CaseService.createCase(
           caseData as Omit<CaseRecord, 'id' | 'created_at' | 'updated_at' | 'deleted_at'>
         );
         setCases((prev) => [created, ...prev]);
-        showToast('CCPS Case Registered', `Docket ${created.case_id} recorded in SIDMB ledger.`, 'success');
+        showToast('Success', 'Case folder added successfully.', 'success');
 
         try {
           confetti({
@@ -471,6 +472,8 @@ export const App: React.FC = () => {
             c.victim_name.toLowerCase().includes(q) ||
             (c.suspect_name && c.suspect_name.toLowerCase().includes(q)) ||
             c.ioc_name.toLowerCase().includes(q) ||
+            (c.case_stage && c.case_stage.toLowerCase().includes(q)) ||
+            (c.crime_classification && c.crime_classification.toLowerCase().includes(q)) ||
             (c.barangay && c.barangay.toLowerCase().includes(q)) ||
             (c.summary && c.summary.toLowerCase().includes(q));
           if (!matches) return false;
@@ -478,6 +481,12 @@ export const App: React.FC = () => {
 
         if (filters.status !== 'All' && c.status !== filters.status) {
           return false;
+        }
+
+        if (filters.classification && filters.classification !== 'All') {
+          if (c.crime_classification !== filters.classification) {
+            return false;
+          }
         }
 
         if (filters.ioc && filters.ioc !== 'All') {
@@ -612,104 +621,103 @@ export const App: React.FC = () => {
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 relative z-10 pb-24 sm:pb-12">
 
         {/* Caloocan City Police Station Official Command Header Card */}
-        <div className="rounded-3xl p-5 sm:p-6 bg-white/90 dark:bg-slate-900/85 backdrop-blur-2xl border border-slate-200/90 dark:border-slate-800 shadow-xl shadow-slate-200/50 dark:shadow-none relative overflow-hidden mb-6">
-          {/* Decorative vibrant police gradient top edge */}
-          <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-blue-600 via-indigo-600 to-amber-500" />
+        <div className="rounded-3xl p-5 sm:p-6 bg-gradient-to-br from-[#07173E] via-[#0B2A6F] to-[#113D99] border border-blue-900/60 dark:border-blue-800/70 shadow-xl shadow-blue-950/20 relative overflow-hidden mb-6">
+          {/* Decorative official PNP Gold-Blue-Crimson top stripe */}
+          <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500" />
+          <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-amber-400/10 blur-3xl pointer-events-none" />
 
           {/* Ambient subtle badge watermark */}
-          <div className="absolute -right-8 -bottom-8 w-44 h-44 opacity-5 dark:opacity-10 pointer-events-none">
+          <div className="absolute -right-8 -bottom-8 w-44 h-44 opacity-10 pointer-events-none">
             <img src="/folder.png" alt="" className="w-full h-full object-contain" />
           </div>
 
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5 relative z-10">
             <div>
-              <div className="flex items-center gap-2 flex-wrap mb-2">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-mono uppercase bg-amber-50 text-amber-900 border border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700/60 font-bold shadow-xs">
-                  <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping" />
+              <div className="flex items-center gap-2 flex-wrap mb-2.5">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-mono uppercase bg-red-800/85 text-white border border-red-400/30 font-bold shadow-xs">
+                  <span className="w-2 h-2 rounded-full bg-white/90 animate-ping" />
                   PHILIPPINE NATIONAL POLICE
                 </span>
-                <span className="text-slate-300 dark:text-slate-600">•</span>
-                <span className="text-[11px] font-mono font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                <span className="text-amber-300/60">•</span>
+                <span className="text-[11px] font-mono font-bold text-amber-300 uppercase tracking-wider">
                   Northern Police District
                 </span>
               </div>
 
-              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
-                <span className="text-gradient-police">Caloocan City Police Station</span>
-                {/* <span className="text-xs sm:text-sm font-extrabold px-3 py-1 rounded-xl bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/70 dark:text-blue-300 dark:border-blue-800 shadow-xs">
-                  IOC Case Folders
-                </span> */}
+              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-white drop-shadow-sm flex items-center gap-2 flex-wrap">
+                <span>Caloocan City Police Station</span>
               </h1>
+              <div className="mt-2 h-0.5 w-24 rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-transparent" />
 
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-2 max-w-3xl leading-relaxed">
+              <p className="text-xs sm:text-sm text-blue-100/90 mt-2 max-w-3xl leading-relaxed font-medium">
                 Electronic Case Folder for Investigators-on-Case (IOC)
               </p>
             </div>
 
             {/* Station Quick Status & Hotkey Badge */}
             <div className="flex items-center gap-3 flex-wrap">
-              <div className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-slate-50/90 dark:bg-slate-950/80 border border-slate-200/90 dark:border-slate-800 text-xs shadow-inner">
+              <div className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 text-xs shadow-inner">
                 <span className="relative flex h-2.5 w-2.5">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400" />
                 </span>
                 <div>
-                  <span className="font-extrabold text-slate-900 dark:text-white block">Online</span>
-                  <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">E-Case Folder System</span>
+                  <span className="font-extrabold text-white block">Online</span>
+                  <span className="text-[10px] text-blue-100/80 font-mono">E-Case Folder System</span>
                 </div>
               </div>
 
               {driveQuota && (
                 <div
-                  className={`flex items-center gap-2.5 px-3.5 py-2 rounded-2xl border text-xs shadow-inner ${
+                  className={`flex items-center gap-2.5 px-3.5 py-2 rounded-2xl backdrop-blur-md border text-xs shadow-inner ${
                     driveQuota.level === 'full' || driveQuota.level === 'critical'
-                      ? 'bg-rose-50/90 dark:bg-rose-950/50 border-rose-300 dark:border-rose-700/60'
+                      ? 'bg-rose-950/60 border-rose-400/50'
                       : driveQuota.level === 'warning'
-                      ? 'bg-amber-50/90 dark:bg-amber-950/50 border-amber-300 dark:border-amber-700/60'
-                      : 'bg-slate-50/90 dark:bg-slate-950/80 border-slate-200/90 dark:border-slate-800'
+                      ? 'bg-amber-950/60 border-amber-400/50'
+                      : 'bg-white/10 border-white/15'
                   }`}
                   title={`Google Drive Storage: ${(driveQuota.usageBytes / 1024 ** 3).toFixed(2)} GB used of ${(driveQuota.limitBytes / 1024 ** 3).toFixed(2)} GB`}
                 >
                   <HardDrive
                     className={`w-4 h-4 shrink-0 ${
                       driveQuota.level === 'full' || driveQuota.level === 'critical'
-                        ? 'text-rose-600 dark:text-rose-400'
+                        ? 'text-rose-300'
                         : driveQuota.level === 'warning'
-                        ? 'text-amber-600 dark:text-amber-400'
-                        : 'text-blue-600 dark:text-blue-400'
+                        ? 'text-amber-300'
+                        : 'text-amber-300'
                     }`}
                   />
                   <div className="min-w-[115px]">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-slate-900 dark:text-white text-[11px]">
+                      <span className="font-bold text-white text-[11px]">
                         GDrive Storage
                       </span>
-                      <span className="text-[10px] font-mono font-bold text-slate-600 dark:text-slate-300">
+                      <span className="text-[10px] font-mono font-bold text-amber-300">
                         {driveQuota.percentUsed.toFixed(0)}%
                       </span>
                     </div>
-                    <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden my-1">
+                    <div className="w-full h-1.5 rounded-full bg-white/15 overflow-hidden my-1">
                       <div
                         style={{ width: `${Math.min(100, Math.max(2, driveQuota.percentUsed))}%` }}
                         className={`h-full rounded-full transition-all ${
                           driveQuota.level === 'full' || driveQuota.level === 'critical'
-                            ? 'bg-rose-500'
+                            ? 'bg-rose-400'
                             : driveQuota.level === 'warning'
-                            ? 'bg-amber-500'
-                            : 'bg-emerald-500'
+                            ? 'bg-amber-400'
+                            : 'bg-emerald-400'
                         }`}
                       />
                     </div>
-                    <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono block">
+                    <span className="text-[10px] text-blue-100/80 font-mono block">
                       {(driveQuota.usageBytes / 1024 ** 3).toFixed(2)} / {(driveQuota.limitBytes / 1024 ** 3).toFixed(1)} GB
                     </span>
                   </div>
                 </div>
               )}
 
-              <div className="hidden sm:flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-blue-50/80 dark:bg-blue-950/60 border border-blue-200/80 dark:border-blue-800 text-xs text-blue-700 dark:text-blue-300 font-medium">
+              <div className="hidden sm:flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-amber-400/15 backdrop-blur-md border border-amber-300/30 text-xs text-amber-100 font-medium">
                 <span>New Case:</span>
-                <kbd className="text-[10px] bg-white dark:bg-slate-900 px-2 py-0.5 rounded-lg border border-blue-300 dark:border-blue-700 font-mono font-bold shadow-xs">
+                <kbd className="text-[10px] bg-amber-300 text-[#07173E] px-2 py-0.5 rounded-lg border border-amber-200 font-mono font-bold shadow-xs">
                   Press N
                 </kbd>
               </div>
@@ -857,7 +865,7 @@ export const App: React.FC = () => {
           className="flex flex-col items-center gap-1 min-h-[44px] min-w-[44px] justify-center text-xs text-blue-600 dark:text-blue-400 font-semibold cursor-pointer"
         >
           <FolderKanban className="w-5 h-5" />
-          <span className="text-[10px]">Dockets</span>
+          <span className="text-[10px] whitespace-nowrap">Case Folders</span>
         </button>
 
         <button

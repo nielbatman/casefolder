@@ -1,4 +1,6 @@
 export type CaseStatus = 'Under Investigation' | 'Cleared' | 'Solved';
+export type CaseStage = 'Consummated' | 'Frustrated' | 'Attempted';
+export type CrimeClassification = 'Index Crime' | 'Non-Index Crime' | 'Vehicular Incident';
 export type CasePriority = 'Low' | 'Medium' | 'High' | 'Critical';
 export type SuspectStatus = 'Arrested / Inquested' | 'At Large' | 'Detained at CCPS' | 'Referred to Prosecutor' | 'Unknown';
 
@@ -40,6 +42,8 @@ export interface CaseRecord {
   barangay?: string; // e.g., 'Brgy. 176 Bagong Silang', 'Brgy. 81 Monumento'
   incident_location?: string;
   status: CaseStatus;
+  case_stage?: CaseStage;
+  crime_classification?: CrimeClassification;
   priority?: CasePriority;
   category?: string; // e.g. 'Robbery', 'RA 9165 (Illegal Drugs)', 'RA 10591 (Firearms)', etc.
   prosecutor_docket_no?: string; // e.g., 'IS-CC-2026-0812' (Office of the City Prosecutor - Caloocan City)
@@ -57,6 +61,7 @@ export interface CaseFilter {
   status: CaseStatus | 'All';
   priority?: CasePriority | 'All';
   category: string | 'All';
+  classification?: CrimeClassification | 'All';
   ioc?: string | 'All';
   barangay: string | 'All';
   dateFrom: string;

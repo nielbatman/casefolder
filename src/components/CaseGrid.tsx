@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import type { CaseRecord, CaseStatus } from '../types/case';
 import { formatFileSize } from '../utils/pdfGenerator';
 import { exportSingleCaseDocket } from '../utils/exportUtils';
+import { CaseClassificationBadges } from './CaseClassificationBadges';
 import { 
   FileText, 
   Eye, 
@@ -146,14 +147,14 @@ export const CaseCard: React.FC<CaseCardProps> = ({
             {record.title}
           </h3>
 
-          {/* Category Chip */}
-          {record.category && (
-            <div className="mb-2.5">
-              <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200/90 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/60">
-                {record.category}
-              </span>
-            </div>
-          )}
+          {/* Category, Stage & Classification Chips */}
+          <CaseClassificationBadges
+            title={record.title}
+            category={record.category}
+            caseStage={record.case_stage}
+            crimeClassification={record.crime_classification}
+            className="mb-2.5"
+          />
 
           {/* Incident Details Summary */}
           {record.summary && (

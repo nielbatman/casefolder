@@ -32,26 +32,30 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
 }) => {
   const [activeAttachmentIndex, setActiveAttachmentIndex] = useState(0);
   const [zoomLevel, setZoomLevel] = useState(100);
-  const [resolvedUrl, setResolvedUrl] = useState<string>('');
-  const [loadProgress, setLoadProgress] = useState<TransferProgress | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [resolvedState, setResolvedState] = useState<{ key: string; url: string } | null>(null);
+  const [progressState, setProgressState] = useState<{ key: string; progress: TransferProgress } | null>(null);
+  const [errorState, setErrorState] = useState<{ key: string; message: string } | null>(null);
 
   const attachments = caseRecord?.pdf_attachments || [];
   const safeIndex = activeAttachmentIndex < attachments.length ? activeAttachmentIndex : 0;
   const currentAttachment: PdfAttachment | undefined = attachments[safeIndex] || attachments[0];
   const caseRecordId = caseRecord?.id;
+  const attachmentKey = currentAttachment
+    ? `${caseRecordId || 'none'}::${currentAttachment.id || safeIndex}::${currentAttachment.drive_file_id || currentAttachment.url || ''}`
+    : '';
 
   useEffect(() => {
-    if (!isOpen || !currentAttachment) {
+    if (!isOpen || !currentAttachment || !attachmentKey) {
       return;
     }
 
     let active = true;
     let createdBlobUrl: string | null = null;
+    const currentKey = attachmentKey;
 
     CaseService.resolveAttachmentUrl(currentAttachment, caseRecordId, (progress) => {
       if (active) {
-        setLoadProgress(progress);
+        setProgressState({ key: currentKey, progress });
       }
     })
       .then((url) => {
@@ -64,16 +68,16 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
         if (url.startsWith('blob:') && url !== currentAttachment.url) {
           createdBlobUrl = url;
         }
-        setLoadError(null);
-        setLoadProgress(null);
-        setResolvedUrl(url);
+        setErrorState(null);
+        setProgressState(null);
+        setResolvedState({ key: currentKey, url });
       })
       .catch((err: unknown) => {
         if (active) {
           const msg = err instanceof Error ? err.message : 'Unable to load PDF attachment.';
-          setLoadError(msg);
-          setLoadProgress(null);
-          setResolvedUrl('');
+          setErrorState({ key: currentKey, message: msg });
+          setProgressState(null);
+          setResolvedState(null);
         }
       });
 
@@ -83,11 +87,22 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
         URL.revokeObjectURL(createdBlobUrl);
       }
     };
-  }, [isOpen, currentAttachment, caseRecordId]);
+  }, [isOpen, currentAttachment, caseRecordId, attachmentKey]);
+
+  const handleCloseModal = () => {
+    setActiveAttachmentIndex(0);
+    setResolvedState(null);
+    setProgressState(null);
+    setErrorState(null);
+    onClose();
+  };
 
   if (!isOpen || !caseRecord) return null;
 
-  const activeUrl = resolvedUrl || (currentAttachment?.url?.startsWith('gdrive://') ? '' : currentAttachment?.url || '');
+  const resolvedUrl = resolvedState?.key === attachmentKey ? resolvedState.url : '';
+  const loadProgress = progressState?.key === attachmentKey ? progressState.progress : null;
+  const loadError = errorState?.key === attachmentKey ? errorState.message : null;
+  const activeUrl = resolvedUrl;
 
   const handleZoomIn = () => setZoomLevel((prev) => Math.min(prev + 20, 200));
   const handleResetZoom = () => setZoomLevel(100);
@@ -208,7 +223,7 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
 
             {/* Close Modal */}
             <button
-              onClick={onClose}
+              onClick={handleCloseModal}
               className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-900 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-400 dark:hover:text-white dark:border-transparent flex items-center justify-center transition-colors ml-1 cursor-pointer"
               aria-label="Close PDF Viewer"
             >
@@ -229,8 +244,9 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
                 key={att.id || idx}
                 onClick={() => {
                   setActiveAttachmentIndex(idx);
-                  setResolvedUrl('');
-                  setLoadProgress(null);
+                  setResolvedState(null);
+                  setProgressState(null);
+                  setErrorState(null);
                 }}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
                   idx === safeIndex
@@ -270,6 +286,7 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
                 className="w-full h-full max-w-4xl bg-white dark:bg-slate-900 rounded-xl overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800/80 transition-transform duration-150 flex flex-col"
               >
                 <iframe
+                  key={activeUrl}
                   src={`${activeUrl}#toolbar=0`}
                   title={currentAttachment.name || 'PDF Preview'}
                   className="w-full h-full border-0 bg-slate-100 dark:bg-slate-800"
@@ -282,9 +299,9 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
                 </div>
                 <div>
                   <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                    {loadProgress?.stage === 'preparing'
-                      ? 'Connecting to Google Drive...'
-                      : 'Downloading PDF Preview...'}
+                    {loadProgress?.stage === 'transferring'
+                      ? 'Loading PDF...'
+                      : 'Loading...'}
                   </p>
                   <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5 truncate">
                     {currentAttachment.name}

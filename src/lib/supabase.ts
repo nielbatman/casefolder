@@ -30,6 +30,8 @@ CREATE TABLE IF NOT EXISTS public.case_folders (
     barangay TEXT DEFAULT 'Caloocan City',
     incident_location TEXT,
     status TEXT NOT NULL DEFAULT 'Under Investigation' CHECK (status IN ('Under Investigation', 'Cleared', 'Solved')),
+    case_stage TEXT,
+    crime_classification TEXT,
     priority TEXT DEFAULT 'Standard',
     category TEXT DEFAULT 'ROBBERY',
     prosecutor_docket_no TEXT,
@@ -52,6 +54,8 @@ ALTER TABLE public.case_folders ADD COLUMN IF NOT EXISTS substation_or_section T
 ALTER TABLE public.case_folders ADD COLUMN IF NOT EXISTS barangay TEXT DEFAULT 'Caloocan City';
 ALTER TABLE public.case_folders ADD COLUMN IF NOT EXISTS incident_location TEXT;
 ALTER TABLE public.case_folders ADD COLUMN IF NOT EXISTS category TEXT DEFAULT 'ROBBERY';
+ALTER TABLE public.case_folders ADD COLUMN IF NOT EXISTS case_stage TEXT;
+ALTER TABLE public.case_folders ADD COLUMN IF NOT EXISTS crime_classification TEXT;
 ALTER TABLE public.case_folders ADD COLUMN IF NOT EXISTS prosecutor_docket_no TEXT;
 ALTER TABLE public.case_folders ADD COLUMN IF NOT EXISTS summary TEXT;
 ALTER TABLE public.case_folders ADD COLUMN IF NOT EXISTS pdf_attachments JSONB DEFAULT '[]'::jsonb;
@@ -62,6 +66,7 @@ ALTER TABLE public.case_folders ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ 
 -- 2. Indexes for high-speed search and filtering
 CREATE INDEX IF NOT EXISTS idx_case_folders_case_id ON public.case_folders (case_id);
 CREATE INDEX IF NOT EXISTS idx_case_folders_status ON public.case_folders (status);
+CREATE INDEX IF NOT EXISTS idx_case_folders_classification ON public.case_folders (crime_classification);
 CREATE INDEX IF NOT EXISTS idx_case_folders_ioc ON public.case_folders (ioc_name);
 CREATE INDEX IF NOT EXISTS idx_case_folders_date ON public.case_folders (date_committed);
 CREATE INDEX IF NOT EXISTS idx_case_folders_created_by ON public.case_folders (created_by);

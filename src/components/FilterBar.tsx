@@ -1,5 +1,5 @@
 import React from 'react';
-import type { CaseFilter, ViewMode, CaseStatus } from '../types/case';
+import type { CaseFilter, ViewMode, CaseStatus, CrimeClassification } from '../types/case';
 import { IocSearchSelect } from './IocSearchSelect';
 import { 
   Search, 
@@ -72,6 +72,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
     filters.searchQuery !== '' || 
     filters.status !== 'All' || 
     (filters.category && filters.category !== 'All') ||
+    (filters.classification && filters.classification !== 'All') ||
     (filters.ioc && filters.ioc !== 'All') ||
     filters.dateFrom !== '' || 
     filters.dateTo !== '';
@@ -82,6 +83,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
       searchQuery: '',
       status: 'All',
       category: 'All',
+      classification: 'All',
       ioc: 'All',
       barangay: 'All',
       dateFrom: '',
@@ -164,6 +166,26 @@ export const FilterBar: React.FC<FilterBarProps> = ({
               <option value="CARNAPPING MV" className="bg-white text-slate-800 dark:bg-slate-900 dark:text-slate-100">CARNAPPING MV</option>
               <option value="SPECIAL COMPLEX CRIME" className="bg-white text-slate-800 dark:bg-slate-900 dark:text-slate-100">SPECIAL COMPLEX CRIME</option>
               <option value="OTHERS" className="bg-white text-slate-800 dark:bg-slate-900 dark:text-slate-100">OTHERS</option>
+            </select>
+          </div>
+
+          {/* Crime Classification Selector (Desktop) */}
+          <div className="hidden lg:flex items-center bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-700/80 rounded-xl px-3 py-2 text-xs shadow-inner">
+            <select
+              value={filters.classification || 'All'}
+              onChange={(e) =>
+                onFilterChange({
+                  ...filters,
+                  classification: e.target.value as CrimeClassification | 'All',
+                })
+              }
+              className="bg-transparent border-0 text-slate-800 dark:text-slate-200 focus:outline-none text-xs font-bold cursor-pointer"
+              aria-label="Filter by Crime Classification"
+            >
+              <option value="All" className="bg-white text-slate-800 dark:bg-slate-900 dark:text-slate-100">All Classifications</option>
+              <option value="Index Crime" className="bg-white text-slate-800 dark:bg-slate-900 dark:text-slate-100">Index Crime</option>
+              <option value="Non-Index Crime" className="bg-white text-slate-800 dark:bg-slate-900 dark:text-slate-100">Non-Index Crime</option>
+              <option value="Vehicular Incident" className="bg-white text-slate-800 dark:bg-slate-900 dark:text-slate-100">Vehicular Incident</option>
             </select>
           </div>
 

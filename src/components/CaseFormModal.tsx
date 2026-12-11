@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import type { CaseRecord, CaseStatus, PdfAttachment, SuspectStatus } from '../types/case';
+import type { CaseRecord, CaseStage, CaseStatus, CrimeClassification, PdfAttachment, SuspectStatus } from '../types/case';
 import { CaseService, type DriveQuotaInfo, type TransferProgress } from '../services/caseService';
 import { formatFileSize, generateOfficialCasePdf } from '../utils/pdfGenerator';
 import { IocSearchSelect } from './IocSearchSelect';
@@ -32,6 +32,17 @@ export const PNP_STANDARD_CRIMES = [
   'SPECIAL COMPLEX CRIME',
   'OTHERS',
 ] as const;
+
+export const CASE_STAGES: CaseStage[] = ['Consummated', 'Frustrated', 'Attempted'];
+
+export const CRIME_CLASSIFICATIONS: CrimeClassification[] = [
+  'Index Crime',
+  'Non-Index Crime',
+  'Vehicular Incident',
+];
+
+const getDefaultClassificationForCrime = (crime: string): CrimeClassification =>
+  crime === 'OTHERS' ? 'Non-Index Crime' : 'Index Crime';
 
 export const CCPS_IOC_ROSTER = [
   'PSSg Dennis P Cano',
@@ -162,6 +173,8 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
   // Case / Charge Dropdown + OTHERS pop-out
   const [selectedCrime, setSelectedCrime] = useState<string>('ROBBERY');
   const [customCrimeInput, setCustomCrimeInput] = useState<string>('');
+  const [caseStage, setCaseStage] = useState<CaseStage>('Consummated');
+  const [crimeClassification, setCrimeClassification] = useState<CrimeClassification>('Index Crime');
 
   const [victimName, setVictimName] = useState('');
   const [suspectName, setSuspectName] = useState('');
@@ -263,6 +276,11 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
           setCustomCrimeInput(editRecord.title);
         }
 
+        setCaseStage(editRecord.case_stage || 'Consummated');
+        setCrimeClassification(
+          editRecord.crime_classification || (matched ? 'Index Crime' : 'Non-Index Crime')
+        );
+
         setVictimName(editRecord.victim_name);
         setSuspectName(editRecord.suspect_name || '');
         setSuspectStatus(editRecord.suspect_status || 'At Large');
@@ -278,6 +296,8 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
         setDateCommitted(new Date().toISOString().split('T')[0]);
         setSelectedCrime('ROBBERY');
         setCustomCrimeInput('');
+        setCaseStage('Consummated');
+        setCrimeClassification('Index Crime');
         setVictimName('');
         setSuspectName('');
         setSuspectStatus('Arrested / Inquested');
@@ -385,6 +405,8 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
       suspectStatus: suspectStatus,
       iocName: finalIoc,
       status,
+      caseStage,
+      crimeClassification,
       summary: summary || 'Operatives of Caloocan City Police Station responded to the incident scene and conducted initial investigation.',
     });
 
@@ -481,6 +503,8 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
           suspectStatus: suspectStatus,
           iocName: finalIoc || 'CCPS Investigator',
           status,
+          caseStage,
+          crimeClassification,
           summary: summary || 'Official case docket recorded at Caloocan City Police Station (CCPS).',
         });
         const objectUrl = URL.createObjectURL(generatedBlob);
@@ -510,6 +534,8 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
           ioc_name: finalIoc,
           station: 'Caloocan City Police Station (CCPS)',
           status,
+          case_stage: caseStage,
+          crime_classification: crimeClassification,
           category: selectedCrime,
           summary: summary.trim(),
           pdf_attachments: allAttachments,
@@ -614,52 +640,94 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
             )}
           </div>
 
-          {/* Row 3: Case Title / Charge (Dropdown + OTHERS pop-out) */}
-          <div className="space-y-2">
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-              Case <span className="text-rose-500">*</span>
-            </label>
-
-            <select
-              value={selectedCrime}
-              onChange={(e) => {
-                setSelectedCrime(e.target.value);
-                if (e.target.value !== 'OTHERS') {
-                  setCustomCrimeInput('');
-                }
-              }}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/90 border border-slate-300 dark:border-slate-700/80 text-slate-900 dark:text-white font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white dark:focus:bg-slate-950"
-            >
-              {PNP_STANDARD_CRIMES.map((crime) => (
-                <option key={crime} value={crime} className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100 py-1">
-                  {crime}
-                </option>
-              ))}
-            </select>
-
-            {/* Pop-out Box when OTHERS is selected */}
-            {selectedCrime === 'OTHERS' && (
-              <div className="p-3.5 rounded-2xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-500/40 shadow-sm animate-slide-down space-y-2">
-                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-blue-700 dark:text-blue-300">
-                  <PenTool className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
-                  <span>Manual Case Entry (Pop-out Box)</span>
-                </div>
-                <input
-                  type="text"
-                  autoFocus
-                  value={customCrimeInput}
-                  onChange={(e) => setCustomCrimeInput(e.target.value)}
-                  placeholder="Enter specific offense or charge (e.g. VIOLATION OF RA 9165, ESTAFA, VAWC)..."
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-950 border border-blue-300 dark:border-blue-400/60 text-slate-900 dark:text-white text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-inner"
-                />
-                {formErrors.customCrime && (
-                  <p className="text-xs text-rose-500 dark:text-rose-400 flex items-center gap-1 font-medium">
-                    <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
-                    <span>{formErrors.customCrime}</span>
-                  </p>
-                )}
+          {/* Row 3: Stage of Case & Crime Classification, followed by Case Title / Charge */}
+          <div className="space-y-4">
+            {/* Stage of Case & Crime Classification */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                  Stage of Case <span className="text-rose-500">*</span>
+                </label>
+                <select
+                  value={caseStage}
+                  onChange={(e) => setCaseStage(e.target.value as CaseStage)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/90 border border-slate-300 dark:border-slate-700/80 text-slate-900 dark:text-white font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white dark:focus:bg-slate-950 cursor-pointer"
+                >
+                  {CASE_STAGES.map((stage) => (
+                    <option key={stage} value={stage} className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">
+                      {stage}
+                    </option>
+                  ))}
+                </select>
               </div>
-            )}
+
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                  Classification <span className="text-rose-500">*</span>
+                </label>
+                <select
+                  value={crimeClassification}
+                  onChange={(e) => setCrimeClassification(e.target.value as CrimeClassification)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/90 border border-slate-300 dark:border-slate-700/80 text-slate-900 dark:text-white font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white dark:focus:bg-slate-950 cursor-pointer"
+                >
+                  {CRIME_CLASSIFICATIONS.map((cls) => (
+                    <option key={cls} value={cls} className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">
+                      {cls}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Case Title / Charge (Dropdown + OTHERS pop-out) */}
+            <div className="space-y-2">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                Case <span className="text-rose-500">*</span>
+              </label>
+
+              <select
+                value={selectedCrime}
+                onChange={(e) => {
+                  const nextCrime = e.target.value;
+                  setSelectedCrime(nextCrime);
+                  setCrimeClassification(getDefaultClassificationForCrime(nextCrime));
+                  if (nextCrime !== 'OTHERS') {
+                    setCustomCrimeInput('');
+                  }
+                }}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/90 border border-slate-300 dark:border-slate-700/80 text-slate-900 dark:text-white font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white dark:focus:bg-slate-950"
+              >
+                {PNP_STANDARD_CRIMES.map((crime) => (
+                  <option key={crime} value={crime} className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100 py-1">
+                    {crime}
+                  </option>
+                ))}
+              </select>
+
+              {/* Pop-out Box when OTHERS is selected */}
+              {selectedCrime === 'OTHERS' && (
+                <div className="p-3.5 rounded-2xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-500/40 shadow-sm animate-slide-down space-y-2">
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-blue-700 dark:text-blue-300">
+                    <PenTool className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
+                    <span>Manual Case Entry (Pop-out Box)</span>
+                  </div>
+                  <input
+                    type="text"
+                    autoFocus
+                    value={customCrimeInput}
+                    onChange={(e) => setCustomCrimeInput(e.target.value)}
+                    placeholder="Enter specific offense or charge (e.g. VIOLATION OF RA 9165, ESTAFA, VAWC)..."
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-950 border border-blue-300 dark:border-blue-400/60 text-slate-900 dark:text-white text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-inner"
+                  />
+                  {formErrors.customCrime && (
+                    <p className="text-xs text-rose-500 dark:text-rose-400 flex items-center gap-1 font-medium">
+                      <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
+                      <span>{formErrors.customCrime}</span>
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Row 4: Name of Victim, Suspect & Name of IOC */}
@@ -1077,7 +1145,7 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
             ) : (
               <>
                 <Check className="w-4 h-4" />
-                <span>{isEditing ? 'Save CCPS Docket Changes' : 'Submit CCPS Case Folder'}</span>
+                <span>Save</span>
               </>
             )}
           </button>
