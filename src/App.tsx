@@ -1,13 +1,15 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import confetti from 'canvas-confetti';
-import type {
-  CaseRecord,
-  CaseFilter,
-  ViewMode,
-  SortField,
-  SortOrder,
-  ToastMessage,
-  PdfAttachment
+import {
+  PNP_STANDARD_CRIMES,
+  STANDARD_MODUS_OPTIONS,
+  type CaseRecord,
+  type CaseFilter,
+  type ViewMode,
+  type SortField,
+  type SortOrder,
+  type ToastMessage,
+  type PdfAttachment
 } from './types/case';
 import { CaseService, type DriveQuotaInfo, type TransferProgress } from './services/caseService';
 import { exportSingleCaseDocket } from './utils/exportUtils';
@@ -66,6 +68,7 @@ export const App: React.FC = () => {
     status: 'All',
     category: 'All',
     classification: 'All',
+    modus: 'All',
     ioc: 'All',
     barangay: 'All',
     dateFrom: '',
@@ -474,6 +477,7 @@ export const App: React.FC = () => {
             c.ioc_name.toLowerCase().includes(q) ||
             (c.case_stage && c.case_stage.toLowerCase().includes(q)) ||
             (c.crime_classification && c.crime_classification.toLowerCase().includes(q)) ||
+            (c.modus && c.modus.toLowerCase().includes(q)) ||
             (c.barangay && c.barangay.toLowerCase().includes(q)) ||
             (c.summary && c.summary.toLowerCase().includes(q));
           if (!matches) return false;
@@ -485,6 +489,19 @@ export const App: React.FC = () => {
 
         if (filters.classification && filters.classification !== 'All') {
           if (c.crime_classification !== filters.classification) {
+            return false;
+          }
+        }
+
+        if (filters.modus && filters.modus !== 'All') {
+          const caseModus = (c.modus || '').trim();
+          if (!caseModus) return false;
+          if (filters.modus === 'Others') {
+            const isStandardModus = STANDARD_MODUS_OPTIONS.some(
+              (m) => m.toLowerCase() === caseModus.toLowerCase()
+            );
+            if (isStandardModus) return false;
+          } else if (caseModus.toLowerCase() !== filters.modus.trim().toLowerCase()) {
             return false;
           }
         }
@@ -502,14 +519,31 @@ export const App: React.FC = () => {
         }
 
         if (filters.category && filters.category !== 'All') {
+          const titleUpper = (c.title || '').trim().toUpperCase();
+          const categoryUpper = (c.category || '').trim().toUpperCase();
+
           if (filters.category === 'OTHERS') {
-            const isStandard = ['MURDER', 'HOMICIDE', 'PHYSICAL INJURY', 'RAPE', 'ROBBERY', 'THEFT', 'CARNAPPING MC', 'CARNAPPING MV', 'SPECIAL COMPLEX CRIME'].includes((c.title || '').toUpperCase());
+            const isStandard = PNP_STANDARD_CRIMES.some(
+              (crime) => crime !== 'OTHERS' && crime.toUpperCase() === titleUpper
+            );
             if (isStandard) return false;
           } else {
-            const target = filters.category.toUpperCase();
-            const matchesCategory = (c.category || '').toUpperCase().includes(target);
-            const matchesTitle = (c.title || '').toUpperCase().includes(target);
-            if (!matchesCategory && !matchesTitle) return false;
+            const targetUpper = filters.category.trim().toUpperCase();
+            const isTargetReckless = targetUpper.startsWith('RECKLESS IMPRUDENCE');
+            const isCaseReckless =
+              titleUpper.startsWith('RECKLESS IMPRUDENCE') ||
+              categoryUpper.startsWith('RECKLESS IMPRUDENCE');
+
+            if (isTargetReckless) {
+              if (titleUpper !== targetUpper && categoryUpper !== targetUpper) {
+                return false;
+              }
+            } else {
+              if (isCaseReckless) return false;
+              const matchesCategory = categoryUpper.includes(targetUpper);
+              const matchesTitle = titleUpper.includes(targetUpper);
+              if (!matchesCategory && !matchesTitle) return false;
+            }
           }
         }
 

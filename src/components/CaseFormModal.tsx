@@ -1,8 +1,20 @@
 import React, { useState, useRef, useEffect } from 'react';
-import type { CaseRecord, CaseStage, CaseStatus, CrimeClassification, PdfAttachment, SuspectStatus } from '../types/case';
+import {
+  MODUS_OPTIONS,
+  PNP_STANDARD_CRIMES,
+  RECKLESS_IMPRUDENCE_CRIMES,
+  STANDARD_MODUS_OPTIONS,
+  type CaseRecord,
+  type CaseStage,
+  type CaseStatus,
+  type CrimeClassification,
+  type PdfAttachment,
+  type SuspectStatus,
+} from '../types/case';
 import { CaseService, type DriveQuotaInfo, type TransferProgress } from '../services/caseService';
 import { formatFileSize, generateOfficialCasePdf } from '../utils/pdfGenerator';
 import { IocSearchSelect } from './IocSearchSelect';
+import { CaseSearchSelect } from './CaseSearchSelect';
 import {
   X,
   UploadCloud,
@@ -20,19 +32,6 @@ import {
   Plus
 } from 'lucide-react';
 
-export const PNP_STANDARD_CRIMES = [
-  'MURDER',
-  'HOMICIDE',
-  'PHYSICAL INJURY',
-  'RAPE',
-  'ROBBERY',
-  'THEFT',
-  'CARNAPPING MC',
-  'CARNAPPING MV',
-  'SPECIAL COMPLEX CRIME',
-  'OTHERS',
-] as const;
-
 export const CASE_STAGES: CaseStage[] = ['Consummated', 'Frustrated', 'Attempted'];
 
 export const CRIME_CLASSIFICATIONS: CrimeClassification[] = [
@@ -41,8 +40,17 @@ export const CRIME_CLASSIFICATIONS: CrimeClassification[] = [
   'Vehicular Incident',
 ];
 
-const getDefaultClassificationForCrime = (crime: string): CrimeClassification =>
-  crime === 'OTHERS' ? 'Non-Index Crime' : 'Index Crime';
+const getDefaultClassificationForCrime = (crime: string): CrimeClassification => {
+  if (crime === 'OTHERS') return 'Non-Index Crime';
+  if (
+    RECKLESS_IMPRUDENCE_CRIMES.some(
+      (item) => item.toLowerCase() === crime.trim().toLowerCase()
+    )
+  ) {
+    return 'Vehicular Incident';
+  }
+  return 'Index Crime';
+};
 
 export const CCPS_IOC_ROSTER = [
   'PSSg Dennis P Cano',
@@ -176,6 +184,10 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
   const [caseStage, setCaseStage] = useState<CaseStage>('Consummated');
   const [crimeClassification, setCrimeClassification] = useState<CrimeClassification>('Index Crime');
 
+  // Modus Dropdown + Others pop-out
+  const [selectedModus, setSelectedModus] = useState<string>('');
+  const [customModusInput, setCustomModusInput] = useState<string>('');
+
   const [victimName, setVictimName] = useState('');
   const [suspectName, setSuspectName] = useState('');
   const [suspectStatus, setSuspectStatus] = useState<SuspectStatus>('Arrested / Inquested');
@@ -278,8 +290,25 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
 
         setCaseStage(editRecord.case_stage || 'Consummated');
         setCrimeClassification(
-          editRecord.crime_classification || (matched ? 'Index Crime' : 'Non-Index Crime')
+          editRecord.crime_classification || getDefaultClassificationForCrime(matched || 'OTHERS')
         );
+
+        const rawModus = (editRecord.modus || '').trim();
+        if (!rawModus) {
+          setSelectedModus('');
+          setCustomModusInput('');
+        } else {
+          const matchedModus = STANDARD_MODUS_OPTIONS.find(
+            (m) => m.toLowerCase() === rawModus.toLowerCase()
+          );
+          if (matchedModus) {
+            setSelectedModus(matchedModus);
+            setCustomModusInput('');
+          } else {
+            setSelectedModus('Others');
+            setCustomModusInput(rawModus);
+          }
+        }
 
         setVictimName(editRecord.victim_name);
         setSuspectName(editRecord.suspect_name || '');
@@ -298,6 +327,8 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
         setCustomCrimeInput('');
         setCaseStage('Consummated');
         setCrimeClassification('Index Crime');
+        setSelectedModus('');
+        setCustomModusInput('');
         setVictimName('');
         setSuspectName('');
         setSuspectStatus('Arrested / Inquested');
@@ -393,6 +424,7 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
   // Generate Official PNP CCPS Case Folder PDF
   const handleGenerateOfficialCcpsPdf = () => {
     const finalTitle = selectedCrime === 'OTHERS' ? (customCrimeInput || 'UNSPECIFIED OFFENSE') : selectedCrime;
+    const finalModus = selectedModus === 'Others' ? customModusInput.trim() : selectedModus.trim();
     const finalIoc = getFinalIocString() || 'CCPS Investigator';
 
     const pdfBlob = generateOfficialCasePdf({
@@ -407,6 +439,7 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
       status,
       caseStage,
       crimeClassification,
+      modus: finalModus || undefined,
       summary: summary || 'Operatives of Caloocan City Police Station responded to the incident scene and conducted initial investigation.',
     });
 
@@ -460,6 +493,10 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
       }
     }
 
+    if (selectedModus === 'Others' && !customModusInput.trim()) {
+      errors.customModus = 'Please manually enter the specific modus';
+    }
+
     if (!victimName.trim()) errors.victimName = 'Name of Complainant / Victim is required';
 
     // Validate IOCs
@@ -485,6 +522,10 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
       const finalTitle = selectedCrime === 'OTHERS'
         ? customCrimeInput.trim().toUpperCase()
         : selectedCrime;
+      const finalModus =
+        selectedModus === 'Others'
+          ? customModusInput.trim()
+          : selectedModus.trim();
 
       const finalIoc = getFinalIocString();
 
@@ -505,6 +546,7 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
           status,
           caseStage,
           crimeClassification,
+          modus: finalModus || undefined,
           summary: summary || 'Official case docket recorded at Caloocan City Police Station (CCPS).',
         });
         const objectUrl = URL.createObjectURL(generatedBlob);
@@ -522,6 +564,13 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
         newPdfsToUpload = [autoAttachment];
       }
 
+      const hadExistingModus = Boolean(editRecord?.modus?.trim());
+      const modusPayload = finalModus
+        ? { modus: finalModus }
+        : hadExistingModus
+        ? { modus: null }
+        : {};
+
       await onSave(
         {
           case_id: caseId.trim(),
@@ -536,6 +585,7 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
           status,
           case_stage: caseStage,
           crime_classification: crimeClassification,
+          ...modusPayload,
           category: selectedCrime,
           summary: summary.trim(),
           pdf_attachments: allAttachments,
@@ -679,30 +729,24 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
               </div>
             </div>
 
-            {/* Case Title / Charge (Dropdown + OTHERS pop-out) */}
+            {/* Case Title / Charge (Searchable Dropdown + OTHERS pop-out) */}
             <div className="space-y-2">
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
                 Case <span className="text-rose-500">*</span>
               </label>
 
-              <select
+              <CaseSearchSelect
                 value={selectedCrime}
-                onChange={(e) => {
-                  const nextCrime = e.target.value;
+                options={PNP_STANDARD_CRIMES}
+                onChange={(nextCrime) => {
                   setSelectedCrime(nextCrime);
                   setCrimeClassification(getDefaultClassificationForCrime(nextCrime));
                   if (nextCrime !== 'OTHERS') {
                     setCustomCrimeInput('');
                   }
                 }}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/90 border border-slate-300 dark:border-slate-700/80 text-slate-900 dark:text-white font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white dark:focus:bg-slate-950"
-              >
-                {PNP_STANDARD_CRIMES.map((crime) => (
-                  <option key={crime} value={crime} className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100 py-1">
-                    {crime}
-                  </option>
-                ))}
-              </select>
+                placeholder="Search case or charge (e.g. Robbery, Reckless Imprudence)..."
+              />
 
               {/* Pop-out Box when OTHERS is selected */}
               {selectedCrime === 'OTHERS' && (
@@ -723,6 +767,74 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
                     <p className="text-xs text-rose-500 dark:text-rose-400 flex items-center gap-1 font-medium">
                       <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
                       <span>{formErrors.customCrime}</span>
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Modus Operandi (Dropdown + Others manual pop-out) */}
+            <div className="space-y-2">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                Modus
+              </label>
+
+              <select
+                value={selectedModus}
+                onChange={(e) => {
+                  const nextModus = e.target.value;
+                  setSelectedModus(nextModus);
+                  if (nextModus !== 'Others') {
+                    setCustomModusInput('');
+                  }
+                  if (formErrors.customModus) {
+                    setFormErrors((prev) => {
+                      const copy = { ...prev };
+                      delete copy.customModus;
+                      return copy;
+                    });
+                  }
+                }}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/90 border border-slate-300 dark:border-slate-700/80 text-slate-900 dark:text-white font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white dark:focus:bg-slate-950 cursor-pointer"
+              >
+                <option value="" className="bg-white text-slate-500 dark:bg-slate-900 dark:text-slate-400 py-1">
+                  -- Select Modus --
+                </option>
+                {MODUS_OPTIONS.map((modus) => (
+                  <option key={modus} value={modus} className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100 py-1">
+                    {modus}
+                  </option>
+                ))}
+              </select>
+
+              {/* Pop-out Box when Others is selected */}
+              {selectedModus === 'Others' && (
+                <div className="p-3.5 rounded-2xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-500/40 shadow-sm animate-slide-down space-y-2">
+                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-blue-700 dark:text-blue-300">
+                    <PenTool className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
+                    <span>Manual Modus Entry (Pop-out Box)</span>
+                  </div>
+                  <input
+                    type="text"
+                    autoFocus
+                    value={customModusInput}
+                    onChange={(e) => {
+                      setCustomModusInput(e.target.value);
+                      if (formErrors.customModus) {
+                        setFormErrors((prev) => {
+                          const copy = { ...prev };
+                          delete copy.customModus;
+                          return copy;
+                        });
+                      }
+                    }}
+                    placeholder="Enter specific modus (e.g. Akyat-Bahay, Snatching, Budol-Budol)..."
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-950 border border-blue-300 dark:border-blue-400/60 text-slate-900 dark:text-white text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-inner"
+                  />
+                  {formErrors.customModus && (
+                    <p className="text-xs text-rose-500 dark:text-rose-400 flex items-center gap-1 font-medium">
+                      <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
+                      <span>{formErrors.customModus}</span>
                     </p>
                   )}
                 </div>

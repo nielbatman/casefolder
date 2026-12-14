@@ -87,6 +87,7 @@ export async function downloadCaseFolderPdf(
       status: caseRecord.status,
       caseStage: caseRecord.case_stage,
       crimeClassification: caseRecord.crime_classification,
+      modus: caseRecord.modus || undefined,
       priority: caseRecord.priority,
       prosecutorDocketNo: caseRecord.prosecutor_docket_no,
       summary: caseRecord.summary,

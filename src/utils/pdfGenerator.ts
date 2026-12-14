@@ -19,6 +19,7 @@ export interface CcpsPdfDossierData {
   status: string;
   caseStage?: string;
   crimeClassification?: string;
+  modus?: string;
   priority?: string;
   prosecutorDocketNo?: string;
   summary?: string;
@@ -40,6 +41,7 @@ export function generateOfficialCasePdf(data: CcpsPdfDossierData): Blob {
   const status = sanitize(data.status).toUpperCase();
   const caseStage = sanitize(data.caseStage || 'Consummated');
   const crimeClassification = sanitize(data.crimeClassification || 'Index Crime');
+  const modusSuffix = data.modus && data.modus.trim() ? ` | Modus: ${sanitize(data.modus.trim())}` : '';
   const summary = sanitize(data.summary || 'Initial spot report and investigative facts gathered at the scene of the crime.');
   const prosDocket = sanitize(data.prosecutorDocketNo || 'For Inquest / Preliminary Investigation');
 
@@ -93,7 +95,7 @@ BT
 (I. CASE PARTICULARS & JURISDICTION) Tj
 /F2 9 Tf
 0 -16 Td
-(Offense / Specific Charge:  ${title} [${caseStage} | ${crimeClassification}]) Tj
+(Offense / Specific Charge:  ${title} [${caseStage} | ${crimeClassification}${modusSuffix}]) Tj
 0 -15 Td
 (Date & Time Committed:      ${date} at ${time}) Tj
 0 -15 Td

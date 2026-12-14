@@ -237,6 +237,7 @@ export const CaseTable: React.FC<CaseTableProps> = ({
                     category={record.category}
                     caseStage={record.case_stage}
                     crimeClassification={record.crime_classification}
+                    modus={record.modus}
                     className="mt-1"
                   />
                 </td>

@@ -1,6 +1,13 @@
 import React from 'react';
-import type { CaseFilter, CaseStatus, CrimeClassification } from '../types/case';
+import {
+  MODUS_OPTIONS,
+  PNP_STANDARD_CRIMES,
+  type CaseFilter,
+  type CaseStatus,
+  type CrimeClassification,
+} from '../types/case';
 import { IocSearchSelect } from './IocSearchSelect';
+import { CaseSearchSelect } from './CaseSearchSelect';
 import { X, Check } from 'lucide-react';
 
 interface FilterDrawerProps {
@@ -73,6 +80,23 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
           </div>
 
 
+          {/* Case / Charge Filter */}
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-400 mb-2">
+              Case / Charge
+            </label>
+            <CaseSearchSelect
+              value={filters.category || 'All'}
+              options={PNP_STANDARD_CRIMES}
+              onChange={(selectedCategory) =>
+                onFilterChange({ ...filters, category: selectedCategory })
+              }
+              allOptionLabel="All Crimes / Charges"
+              variant="filter"
+              placeholder="Search crime / charge..."
+            />
+          </div>
+
           {/* Classification Selection */}
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-400 mb-2">
@@ -93,6 +117,28 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
                 </button>
               ))}
             </div>
+          </div>
+
+          {/* Modus Selection */}
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-400 mb-2">
+              Modus
+            </label>
+            <select
+              value={filters.modus || 'All'}
+              onChange={(e) => onFilterChange({ ...filters, modus: e.target.value })}
+              className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+              aria-label="Filter by Modus"
+            >
+              <option value="All" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">
+                All Modus
+              </option>
+              {MODUS_OPTIONS.map((modus) => (
+                <option key={modus} value={modus} className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">
+                  {modus}
+                </option>
+              ))}
+            </select>
           </div>
 
           {/* IOC Filter */}
@@ -148,6 +194,7 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
                 status: 'All',
                 category: 'All',
                 classification: 'All',
+                modus: 'All',
                 ioc: 'All',
                 dateFrom: '',
                 dateTo: '',

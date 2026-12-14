@@ -137,46 +137,49 @@ export class CaseService {
     };
 
     if (this.isSupabaseActive) {
+      const insertPayload: Record<string, unknown> = {
+        id: newRecord.id,
+        case_id: newRecord.case_id,
+        blotter_number: newRecord.blotter_number || '',
+        date_committed: newRecord.date_committed,
+        time_committed: newRecord.time_committed || '',
+        title: newRecord.title,
+        victim_name: newRecord.victim_name,
+        suspect_name: newRecord.suspect_name || '',
+        suspect_status: newRecord.suspect_status || 'Unknown',
+        ioc_name: newRecord.ioc_name,
+        station: newRecord.station,
+        substation_or_section: newRecord.substation_or_section || 'SIDMB',
+        barangay: newRecord.barangay || 'Caloocan City',
+        incident_location: newRecord.incident_location || '',
+        status: newRecord.status,
+        case_stage: newRecord.case_stage || null,
+        crime_classification: newRecord.crime_classification || null,
+        priority: newRecord.priority || 'Standard',
+        category: newRecord.category || 'General Offense',
+        prosecutor_docket_no: newRecord.prosecutor_docket_no || '',
+        summary: newRecord.summary || '',
+        pdf_attachments: newRecord.pdf_attachments,
+        created_by: ownerId,
+        created_by_email: ownerEmail,
+        created_at: newRecord.created_at,
+        updated_at: newRecord.updated_at,
+        deleted_at: null,
+      };
+      if (newRecord.modus && newRecord.modus.trim()) {
+        insertPayload.modus = newRecord.modus.trim();
+      }
+
       const { data, error } = await supabase
         .from('case_folders')
-        .insert([
-          {
-            id: newRecord.id,
-            case_id: newRecord.case_id,
-            blotter_number: newRecord.blotter_number || '',
-            date_committed: newRecord.date_committed,
-            time_committed: newRecord.time_committed || '',
-            title: newRecord.title,
-            victim_name: newRecord.victim_name,
-            suspect_name: newRecord.suspect_name || '',
-            suspect_status: newRecord.suspect_status || 'Unknown',
-            ioc_name: newRecord.ioc_name,
-            station: newRecord.station,
-            substation_or_section: newRecord.substation_or_section || 'SIDMB',
-            barangay: newRecord.barangay || 'Caloocan City',
-            incident_location: newRecord.incident_location || '',
-            status: newRecord.status,
-            case_stage: newRecord.case_stage || null,
-            crime_classification: newRecord.crime_classification || null,
-            priority: newRecord.priority || 'Standard',
-            category: newRecord.category || 'General Offense',
-            prosecutor_docket_no: newRecord.prosecutor_docket_no || '',
-            summary: newRecord.summary || '',
-            pdf_attachments: newRecord.pdf_attachments,
-            created_by: ownerId,
-            created_by_email: ownerEmail,
-            created_at: newRecord.created_at,
-            updated_at: newRecord.updated_at,
-            deleted_at: null,
-          },
-        ])
+        .insert([insertPayload])
         .select()
         .single();
 
       if (error) {
-        if (/case_stage|crime_classification/i.test(error.message || '')) {
+        if (/case_stage|crime_classification|modus/i.test(error.message || '')) {
           throw new Error(
-            'Supabase table "case_folders" needs the new columns (case_stage, crime_classification). Open Cloud Database & Storage -> Copy SQL Schema and run it in Supabase SQL Editor.'
+            'Supabase table "case_folders" needs the new column (modus / case_stage / crime_classification). Open Cloud Database & Storage -> Copy SQL Schema and run it in Supabase SQL Editor.'
           );
         }
         throw new Error(error.message || 'Failed to save case folder to Supabase.');
@@ -225,9 +228,9 @@ export class CaseService {
       }
 
       if (error) {
-        if (/case_stage|crime_classification/i.test(error.message || '')) {
+        if (/case_stage|crime_classification|modus/i.test(error.message || '')) {
           throw new Error(
-            'Supabase table "case_folders" needs the new columns (case_stage, crime_classification). Open Cloud Database & Storage -> Copy SQL Schema and run it in Supabase SQL Editor.'
+            'Supabase table "case_folders" needs the new column (modus / case_stage / crime_classification). Open Cloud Database & Storage -> Copy SQL Schema and run it in Supabase SQL Editor.'
           );
         }
         throw new Error(error.message || 'Failed to update case folder.');

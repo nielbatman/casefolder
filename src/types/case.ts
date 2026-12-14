@@ -4,6 +4,53 @@ export type CrimeClassification = 'Index Crime' | 'Non-Index Crime' | 'Vehicular
 export type CasePriority = 'Low' | 'Medium' | 'High' | 'Critical';
 export type SuspectStatus = 'Arrested / Inquested' | 'At Large' | 'Detained at CCPS' | 'Referred to Prosecutor' | 'Unknown';
 
+export const RECKLESS_IMPRUDENCE_CRIMES = [
+  'Reckless Imprudence Resulting in Damage to Property',
+  'Reckless Imprudence Resulting in Slight Physical Injuries',
+  'Reckless Imprudence Resulting in Less Serious Physical Injuries',
+  'Reckless Imprudence Resulting in Serious Physical Injuries',
+  'Reckless Imprudence Resulting in Homicide',
+  'Reckless Imprudence Resulting in Damage to Property with Physical Injuries',
+  'Reckless Imprudence Resulting in Homicide and Damage to Property',
+  'Reckless Imprudence Resulting in Homicide with Physical Injuries and Damage to Property',
+  'Reckless Imprudence Resulting in Multiple Homicide / Multiple Physical Injuries',
+] as const;
+
+export const PNP_STANDARD_CRIMES = [
+  'MURDER',
+  'HOMICIDE',
+  'PHYSICAL INJURY',
+  'RAPE',
+  'ROBBERY',
+  'THEFT',
+  'CARNAPPING MC',
+  'CARNAPPING MV',
+  'SPECIAL COMPLEX CRIME',
+  ...RECKLESS_IMPRUDENCE_CRIMES,
+  'OTHERS',
+] as const;
+
+export const MODUS_OPTIONS = [
+  'Shooting',
+  'Stabbing',
+  'Hacking',
+  'Hitting w/ Hard Object',
+  'Gang Rape',
+  'Force Threat and Intimidation',
+  'Others',
+] as const;
+
+export const STANDARD_MODUS_OPTIONS = [
+  'Shooting',
+  'Stabbing',
+  'Hacking',
+  'Hitting w/ Hard Object',
+  'Gang Rape',
+  'Force Threat and Intimidation',
+] as const;
+
+export type ModusOption = (typeof MODUS_OPTIONS)[number];
+
 export interface PdfAttachment {
   id: string;
   name: string;
@@ -44,6 +91,7 @@ export interface CaseRecord {
   status: CaseStatus;
   case_stage?: CaseStage;
   crime_classification?: CrimeClassification;
+  modus?: string | null;
   priority?: CasePriority;
   category?: string; // e.g. 'Robbery', 'RA 9165 (Illegal Drugs)', 'RA 10591 (Firearms)', etc.
   prosecutor_docket_no?: string; // e.g., 'IS-CC-2026-0812' (Office of the City Prosecutor - Caloocan City)
@@ -62,6 +110,7 @@ export interface CaseFilter {
   priority?: CasePriority | 'All';
   category: string | 'All';
   classification?: CrimeClassification | 'All';
+  modus?: string | 'All';
   ioc?: string | 'All';
   barangay: string | 'All';
   dateFrom: string;

@@ -6,6 +6,7 @@ interface CaseClassificationBadgesProps {
   category?: string;
   caseStage?: CaseStage;
   crimeClassification?: CrimeClassification;
+  modus?: string | null;
   className?: string;
 }
 
@@ -14,6 +15,7 @@ export const CaseClassificationBadges: React.FC<CaseClassificationBadgesProps> =
   category,
   caseStage,
   crimeClassification,
+  modus,
   className = '',
 }) => {
   const normalizedCategory = category?.trim().toLowerCase() || '';
@@ -21,8 +23,9 @@ export const CaseClassificationBadges: React.FC<CaseClassificationBadgesProps> =
     Boolean(normalizedCategory) &&
     normalizedCategory !== 'others' &&
     (!title || normalizedCategory !== title.trim().toLowerCase());
+  const cleanModus = modus?.trim() || '';
 
-  if (!showCategory && !caseStage && !crimeClassification) return null;
+  if (!showCategory && !caseStage && !crimeClassification && !cleanModus) return null;
 
   const formatClassificationLabel = (cls: CrimeClassification) => {
     if (cls === 'Index Crime') return 'Index';
@@ -37,7 +40,7 @@ export const CaseClassificationBadges: React.FC<CaseClassificationBadgesProps> =
           {category}
         </span>
       )}
-      {showCategory && (caseStage || crimeClassification) && (
+      {showCategory && (caseStage || crimeClassification || cleanModus) && (
         <span className="text-slate-300 dark:text-slate-600">•</span>
       )}
       {caseStage && (
@@ -45,7 +48,7 @@ export const CaseClassificationBadges: React.FC<CaseClassificationBadgesProps> =
           {caseStage}
         </span>
       )}
-      {caseStage && crimeClassification && (
+      {caseStage && (crimeClassification || cleanModus) && (
         <span className="text-slate-300 dark:text-slate-600">•</span>
       )}
       {crimeClassification && (
@@ -60,6 +63,17 @@ export const CaseClassificationBadges: React.FC<CaseClassificationBadgesProps> =
           }`}
         >
           {formatClassificationLabel(crimeClassification)}
+        </span>
+      )}
+      {crimeClassification && cleanModus && (
+        <span className="text-slate-300 dark:text-slate-600">•</span>
+      )}
+      {cleanModus && (
+        <span
+          title={`Modus: ${cleanModus}`}
+          className="font-semibold text-violet-700 dark:text-violet-300"
+        >
+          Modus: {cleanModus}
         </span>
       )}
     </div>
