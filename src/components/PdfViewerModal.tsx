@@ -2,21 +2,16 @@ import React, { useState, useEffect } from 'react';
 import type { CaseRecord, PdfAttachment } from '../types/case';
 import { formatFileSize } from '../utils/pdfGenerator';
 import { CaseService, type TransferProgress } from '../services/caseService';
-import { 
-  X, 
-  Download, 
-  Printer, 
-  ZoomIn, 
-  ZoomOut, 
-  Maximize2, 
-  FileText, 
-  ShieldCheck, 
-  Calendar, 
-  User, 
-  ExternalLink,
-  ChevronLeft,
-  ChevronRight,
-  Loader2
+import { PdfCanvasViewer } from './PdfCanvasViewer';
+import {
+  X,
+  Download,
+  Printer,
+  ZoomIn,
+  ZoomOut,
+  FileText,
+  ShieldCheck,
+  Loader2,
 } from 'lucide-react';
 
 interface PdfViewerModalProps {
@@ -32,9 +27,20 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
 }) => {
   const [activeAttachmentIndex, setActiveAttachmentIndex] = useState(0);
   const [zoomLevel, setZoomLevel] = useState(100);
+  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 767px)').matches : false
+  );
   const [resolvedState, setResolvedState] = useState<{ key: string; url: string } | null>(null);
   const [progressState, setProgressState] = useState<{ key: string; progress: TransferProgress } | null>(null);
   const [errorState, setErrorState] = useState<{ key: string; message: string } | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(max-width: 767px)');
+    const handleChange = (e: MediaQueryListEvent) => setIsMobileViewport(e.matches);
+    mq.addEventListener('change', handleChange);
+    return () => mq.removeEventListener('change', handleChange);
+  }, []);
 
   const attachments = caseRecord?.pdf_attachments || [];
   const safeIndex = activeAttachmentIndex < attachments.length ? activeAttachmentIndex : 0;
@@ -138,99 +144,118 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
         aria-modal="true"
       >
         {/* Top Control Bar */}
-        <div className="flex items-center justify-between px-4 sm:px-6 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/90 gap-3">
-          
-          {/* File & Case Identity */}
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center flex-shrink-0">
-              <FileText className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-500/20 dark:text-blue-300 dark:border-transparent">
-                  {caseRecord.case_id}
-                </span>
-                <span className="text-sm font-semibold text-slate-900 dark:text-white truncate max-w-[200px] sm:max-w-md">
-                  {currentAttachment?.name || 'Case_Folder_Document.pdf'}
-                </span>
+        <div className="px-3.5 sm:px-6 py-2.5 sm:py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/90 space-y-1.5 sm:space-y-0">
+          <div className="flex items-center justify-between gap-2 sm:gap-3">
+            {/* File & Case Identity */}
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center flex-shrink-0">
+                <FileText className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-2 mt-0.5">
-                {currentAttachment?.document_type && (
-                  <>
-                    <span className="font-semibold text-blue-600 dark:text-blue-400">
-                      {currentAttachment.document_type}
-                    </span>
-                    <span>•</span>
-                  </>
-                )}
-                <span>{currentAttachment ? formatFileSize(currentAttachment.size) : '0 KB'}</span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="font-mono text-[11px] sm:text-xs font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-500/20 dark:text-blue-300 dark:border-transparent whitespace-nowrap shrink-0">
+                    {caseRecord.case_id}
+                  </span>
+                  <span className="hidden sm:inline text-sm font-semibold text-slate-900 dark:text-white truncate max-w-md">
+                    {currentAttachment?.name || 'Case_Folder_Document.pdf'}
+                  </span>
+                </div>
+                <div className="hidden sm:flex text-[11px] text-slate-500 dark:text-slate-400 items-center gap-2 mt-0.5 truncate">
+                  {currentAttachment?.document_type && (
+                    <>
+                      <span className="font-semibold text-blue-600 dark:text-blue-400">
+                        {currentAttachment.document_type}
+                      </span>
+                      <span>•</span>
+                    </>
+                  )}
+                  <span>{currentAttachment ? formatFileSize(currentAttachment.size) : '0 KB'}</span>
+                  <span>•</span>
+                  <span className="truncate">IOC: {caseRecord.ioc_name}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Viewer Tools & Actions */}
+            <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+              {/* Zoom Controls (Desktop + Mobile) */}
+              <div className="flex items-center bg-slate-100 dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-700/80 p-0.5">
+                <button
+                  onClick={handleZoomOut}
+                  disabled={zoomLevel <= 60}
+                  className="p-1.5 text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white disabled:opacity-30 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+                  title="Zoom Out"
+                  aria-label="Zoom Out"
+                >
+                  <ZoomOut className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                </button>
+                <button
+                  onClick={handleResetZoom}
+                  className="px-1.5 sm:px-2 py-1 text-[11px] sm:text-xs font-mono font-medium text-slate-700 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white cursor-pointer"
+                  title="Reset Zoom to 100%"
+                >
+                  {zoomLevel}%
+                </button>
+                <button
+                  onClick={handleZoomIn}
+                  disabled={zoomLevel >= 200}
+                  className="p-1.5 text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white disabled:opacity-30 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+                  title="Zoom In"
+                  aria-label="Zoom In"
+                >
+                  <ZoomIn className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                </button>
+              </div>
+
+              {/* Print Action (Desktop) */}
+              <button
+                onClick={handlePrint}
+                className="hidden sm:flex p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-900 border border-slate-200 dark:bg-slate-800/80 dark:hover:bg-slate-700 dark:text-slate-300 dark:hover:text-white dark:border-slate-700/80 items-center justify-center transition-colors cursor-pointer"
+                title="Print Document"
+                aria-label="Print Document"
+              >
+                <Printer className="w-4 h-4" />
+              </button>
+
+              {/* Download Action */}
+              <button
+                onClick={handleDownload}
+                className="min-h-[38px] min-w-[38px] sm:min-h-0 sm:min-w-0 p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-900 border border-slate-200 dark:bg-slate-800/80 dark:hover:bg-slate-700 dark:text-slate-300 dark:hover:text-white dark:border-slate-700/80 flex items-center justify-center transition-colors cursor-pointer"
+                title="Download PDF File"
+                aria-label="Download PDF File"
+              >
+                <Download className="w-4 h-4" />
+              </button>
+
+              {/* Close Modal */}
+              <button
+                onClick={handleCloseModal}
+                className="min-h-[38px] min-w-[38px] sm:min-h-0 sm:min-w-0 p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-900 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-400 dark:hover:text-white dark:border-transparent flex items-center justify-center transition-colors cursor-pointer"
+                aria-label="Close PDF Viewer"
+              >
+                <X className="w-4 h-4 sm:w-5 sm:h-5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Mobile Metadata Row (never gets squished next to buttons) */}
+          <div className="sm:hidden text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 flex-wrap leading-snug">
+            <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-full">
+              {currentAttachment?.name || 'Case_Folder_Document.pdf'}
+            </span>
+            {currentAttachment?.document_type && (
+              <>
                 <span>•</span>
-                <span>IOC: {caseRecord.ioc_name}</span>
-              </div>
-            </div>
+                <span className="font-semibold text-blue-600 dark:text-blue-400">
+                  {currentAttachment.document_type}
+                </span>
+              </>
+            )}
+            <span>•</span>
+            <span>{currentAttachment ? formatFileSize(currentAttachment.size) : '0 KB'}</span>
+            <span>•</span>
+            <span className="truncate">IOC: {caseRecord.ioc_name}</span>
           </div>
-
-          {/* Viewer Tools & Actions: min 44x44px touch targets */}
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            {/* Zoom Controls (Desktop) */}
-            <div className="hidden md:flex items-center bg-slate-100 dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-700/80 p-0.5">
-              <button
-                onClick={handleZoomOut}
-                disabled={zoomLevel <= 60}
-                className="p-1.5 text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white disabled:opacity-30 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
-                title="Zoom Out"
-                aria-label="Zoom Out"
-              >
-                <ZoomOut className="w-4 h-4" />
-              </button>
-              <button
-                onClick={handleResetZoom}
-                className="px-2 py-1 text-xs font-mono font-medium text-slate-700 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white cursor-pointer"
-                title="Reset Zoom to 100%"
-              >
-                {zoomLevel}%
-              </button>
-              <button
-                onClick={handleZoomIn}
-                disabled={zoomLevel >= 200}
-                className="p-1.5 text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white disabled:opacity-30 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
-                title="Zoom In"
-                aria-label="Zoom In"
-              >
-                <ZoomIn className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Print Action */}
-            <button
-              onClick={handlePrint}
-              className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-900 border border-slate-200 dark:bg-slate-800/80 dark:hover:bg-slate-700 dark:text-slate-300 dark:hover:text-white dark:border-slate-700/80 flex items-center justify-center transition-colors cursor-pointer"
-              title="Print Document"
-              aria-label="Print Document"
-            >
-              <Printer className="w-4 h-4" />
-            </button>
-
-            {/* Download Action */}
-            <button
-              onClick={handleDownload}
-              className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-900 border border-slate-200 dark:bg-slate-800/80 dark:hover:bg-slate-700 dark:text-slate-300 dark:hover:text-white dark:border-slate-700/80 flex items-center justify-center transition-colors cursor-pointer"
-              title="Download PDF File"
-              aria-label="Download PDF File"
-            >
-              <Download className="w-4 h-4" />
-            </button>
-
-            {/* Close Modal */}
-            <button
-              onClick={handleCloseModal}
-              className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-900 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-400 dark:hover:text-white dark:border-transparent flex items-center justify-center transition-colors ml-1 cursor-pointer"
-              aria-label="Close PDF Viewer"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-
         </div>
 
         {/* Multi-Attachment Tabs (if multiple attachments exist) */}
@@ -281,17 +306,29 @@ export const PdfViewerModal: React.FC<PdfViewerModalProps> = ({
                 <p className="text-sm font-semibold text-rose-600 dark:text-rose-400">{loadError}</p>
               </div>
             ) : activeUrl ? (
-              <div
-                style={{ transform: `scale(${zoomLevel / 100})`, transformOrigin: 'top center' }}
-                className="w-full h-full max-w-4xl bg-white dark:bg-slate-900 rounded-xl overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800/80 transition-transform duration-150 flex flex-col"
-              >
-                <iframe
-                  key={activeUrl}
-                  src={`${activeUrl}#toolbar=0`}
-                  title={currentAttachment.name || 'PDF Preview'}
-                  className="w-full h-full border-0 bg-slate-100 dark:bg-slate-800"
-                />
-              </div>
+              isMobileViewport ? (
+                <div className="w-full h-full bg-white dark:bg-slate-900 rounded-xl overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800/80 flex flex-col">
+                  <PdfCanvasViewer
+                    key={activeUrl}
+                    url={activeUrl}
+                    fileName={currentAttachment.name}
+                    zoomLevel={zoomLevel}
+                    onOpenExternal={handleDownload}
+                  />
+                </div>
+              ) : (
+                <div
+                  style={{ transform: `scale(${zoomLevel / 100})`, transformOrigin: 'top center' }}
+                  className="w-full h-full max-w-4xl bg-white dark:bg-slate-900 rounded-xl overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800/80 transition-transform duration-150 flex flex-col"
+                >
+                  <iframe
+                    key={activeUrl}
+                    src={`${activeUrl}#toolbar=0`}
+                    title={currentAttachment.name || 'PDF Preview'}
+                    className="w-full h-full border-0 bg-slate-100 dark:bg-slate-800"
+                  />
+                </div>
+              )
             ) : (
               <div className="w-full max-w-sm p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl text-center space-y-3">
                 <div className="w-11 h-11 rounded-2xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto border border-blue-500/20">
