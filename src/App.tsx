@@ -75,7 +75,7 @@ export const App: React.FC = () => {
     dateTo: '',
   });
   const [viewMode, setViewMode] = useState<ViewMode>('table');
-  const [sortField, setSortField] = useState<SortField>('date_committed');
+  const [sortField, setSortField] = useState<SortField>('created_at');
   const [sortOrder, setSortOrder] = useState<SortOrder>('desc');
 
   // Modal Triggers
@@ -294,6 +294,9 @@ export const App: React.FC = () => {
           caseData as Omit<CaseRecord, 'id' | 'created_at' | 'updated_at' | 'deleted_at'>
         );
         setCases((prev) => [created, ...prev]);
+        setSortField('created_at');
+        setSortOrder('desc');
+        setCurrentPage(1);
         showToast('Success', 'Case folder added successfully.', 'success');
 
         try {
@@ -557,14 +560,24 @@ export const App: React.FC = () => {
         return true;
       })
       .sort((a, b) => {
-        let valA: string = (a[sortField] || '').toString();
-        let valB: string = (b[sortField] || '').toString();
-
-        if (sortOrder === 'asc') {
-          return valA.localeCompare(valB);
+        if (sortField === 'created_at' || sortField === 'updated_at') {
+          const timeA = Date.parse(a[sortField] || '') || 0;
+          const timeB = Date.parse(b[sortField] || '') || 0;
+          if (timeA !== timeB) {
+            return sortOrder === 'asc' ? timeA - timeB : timeB - timeA;
+          }
         } else {
-          return valB.localeCompare(valA);
+          const valA: string = (a[sortField] || '').toString();
+          const valB: string = (b[sortField] || '').toString();
+          const cmp = sortOrder === 'asc' ? valA.localeCompare(valB) : valB.localeCompare(valA);
+          if (cmp !== 0) {
+            return cmp;
+          }
         }
+
+        const createdA = Date.parse(a.created_at || '') || 0;
+        const createdB = Date.parse(b.created_at || '') || 0;
+        return createdB - createdA;
       });
   }, [cases, filters, sortField, sortOrder]);
 

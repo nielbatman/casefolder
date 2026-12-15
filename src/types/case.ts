@@ -119,7 +119,7 @@ export interface CaseFilter {
 }
 
 export type ViewMode = 'table' | 'grid';
-export type SortField = 'date_committed' | 'case_id' | 'title' | 'status' | 'updated_at' | 'barangay';
+export type SortField = 'created_at' | 'date_committed' | 'case_id' | 'title' | 'status' | 'updated_at' | 'barangay';
 export type SortOrder = 'asc' | 'desc';
 
 export interface ToastMessage {

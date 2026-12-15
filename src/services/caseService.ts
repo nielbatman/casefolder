@@ -50,7 +50,7 @@ export class CaseService {
         let query = supabase
           .from('case_folders')
           .select('*')
-          .order('date_committed', { ascending: false });
+          .order('created_at', { ascending: false });
 
         if (!includeDeleted) {
           query = query.is('deleted_at', null);
@@ -187,6 +187,8 @@ export class CaseService {
       if (data) {
         newRecord.created_by = data.created_by ?? ownerId;
         newRecord.created_by_email = data.created_by_email ?? ownerEmail;
+        newRecord.created_at = data.created_at ?? newRecord.created_at;
+        newRecord.updated_at = data.updated_at ?? newRecord.updated_at;
       }
     }
 

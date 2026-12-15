@@ -568,8 +568,8 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
       const modusPayload = finalModus
         ? { modus: finalModus }
         : hadExistingModus
-        ? { modus: null }
-        : {};
+          ? { modus: null }
+          : {};
 
       await onSave(
         {
@@ -641,7 +641,7 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
-                CCPS Case Docket No. <span className="text-rose-500">*</span>
+                Case Docket No. <span className="text-rose-500">*</span>
               </label>
               <input
                 type="text"
@@ -659,7 +659,7 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
 
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
-                PNP Blotter / IRF Entry No.
+                Blotter Entry No.
               </label>
               <input
                 type="text"
@@ -973,7 +973,7 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
             </select>
           </div>
 
-          {/* Row 6: Summary / Notes */}
+          {/* Row 6: Summary / Notes (temporarily hidden)
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
               Investigative Summary & Notes
@@ -986,6 +986,7 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
               className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-300 dark:border-slate-700/80 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white dark:focus:bg-slate-950 resize-none"
             />
           </div>
+          */}
 
           {/* Row 7: PDF Attachment Drag & Drop Dropzone */}
           <div className="pt-1">
@@ -1006,11 +1007,10 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
 
             {driveQuota && driveQuota.level !== 'ok' && (
               <div
-                className={`mb-2.5 p-3 rounded-xl border text-xs flex items-start gap-2 ${
-                  driveQuota.level === 'warning'
-                    ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700/60 text-amber-900 dark:text-amber-200'
-                    : 'bg-rose-50 dark:bg-rose-950/50 border-rose-300 dark:border-rose-700/60 text-rose-800 dark:text-rose-200'
-                }`}
+                className={`mb-2.5 p-3 rounded-xl border text-xs flex items-start gap-2 ${driveQuota.level === 'warning'
+                  ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700/60 text-amber-900 dark:text-amber-200'
+                  : 'bg-rose-50 dark:bg-rose-950/50 border-rose-300 dark:border-rose-700/60 text-rose-800 dark:text-rose-200'
+                  }`}
               >
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                 <div>
@@ -1018,8 +1018,8 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
                     {driveQuota.level === 'full'
                       ? 'Google Drive Storage Full!'
                       : driveQuota.level === 'critical'
-                      ? 'Google Drive Storage Almost Full!'
-                      : 'Google Drive Storage Warning:'}
+                        ? 'Google Drive Storage Almost Full!'
+                        : 'Google Drive Storage Warning:'}
                   </span>{' '}
                   {(driveQuota.usageBytes / 1024 ** 3).toFixed(2)} GB /{' '}
                   {(driveQuota.limitBytes / 1024 ** 3).toFixed(2)} GB used (
@@ -1078,8 +1078,8 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
                       {uploadProgress.transfer.stage === 'preparing'
                         ? 'Preparing upload:'
                         : uploadProgress.transfer.stage === 'finalizing'
-                        ? 'Finalizing:'
-                        : `Uploading${uploadProgress.totalFiles > 1 ? ` (${uploadProgress.fileIndex}/${uploadProgress.totalFiles})` : ''}:`}{' '}
+                          ? 'Finalizing:'
+                          : `Uploading${uploadProgress.totalFiles > 1 ? ` (${uploadProgress.fileIndex}/${uploadProgress.totalFiles})` : ''}:`}{' '}
                       <span className="font-semibold text-blue-700 dark:text-blue-300">
                         {uploadProgress.fileName}
                       </span>
