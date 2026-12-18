@@ -372,6 +372,13 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
 
   const processFiles = async (files: File[]) => {
     setUploadError(null);
+
+    const trimmedVictim = victimName.trim();
+    if (!trimmedVictim) {
+      setUploadError('Please enter Name of Victim / Complainant first before attaching a PDF.');
+      return;
+    }
+
     setIsProcessingPdf(true);
 
     try {
@@ -393,9 +400,11 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
           transfer: { loadedBytes: 0, totalBytes: file.size, percent: 2, stage: 'preparing' },
         });
 
+        const driveFolderLabel = trimmedVictim;
+
         const attachment = await CaseService.processUploadedPdf(
           file,
-          caseId || 'CCPS-TEMP',
+          driveFolderLabel,
           editRecord?.id,
           (transfer) => {
             setUploadProgress({
@@ -1064,6 +1073,11 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     Single or multi-page PDF documents (max 25MB per file)
                   </p>
+                  {!victimName.trim() && (
+                    <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-1 font-medium">
+                      Tip: Enter Name of Victim first to name the Google Drive folder after the victim.
+                    </p>
+                  )}
                 </div>
               </div>
             </div>
