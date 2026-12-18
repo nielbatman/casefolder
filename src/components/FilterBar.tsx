@@ -50,8 +50,8 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 }) => {
   const statusOptions: { label: string; value: CaseStatus | 'All'; count?: number; activeClass: string }[] = [
     { 
-      label: 'All Dockets', 
-      value: 'All', 
+      label: 'All Case Folders', 
+      value: 'All',  
       count: statusCounts.all,
       activeClass: 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/25 border-transparent' 
     },
@@ -114,7 +114,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
             id="case-search-input"
             value={filters.searchQuery}
             onChange={(e) => onFilterChange({ ...filters, searchQuery: e.target.value })}
-            placeholder="Search CCPS Docket, IRF No., Charge, Modus, Victim, Suspect, IOC..."
+            placeholder="Search CCPS Docket, Charge, Modus, Victim, Suspect, IOC..."
             className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-700/80 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 focus:bg-white dark:focus:bg-slate-950 transition-all shadow-inner"
           />
           {filters.searchQuery && (

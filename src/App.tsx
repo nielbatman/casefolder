@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import confetti from 'canvas-confetti';
 import {
   PNP_STANDARD_CRIMES,
   STANDARD_MODUS_OPTIONS,
@@ -298,16 +297,6 @@ export const App: React.FC = () => {
         setSortOrder('desc');
         setCurrentPage(1);
         showToast('Success', 'Case folder added successfully.', 'success');
-
-        try {
-          confetti({
-            particleCount: 50,
-            spread: 60,
-            origin: { y: 0.8 },
-          });
-        } catch {
-          // ignore
-        }
       }
       setIsFormOpen(false);
       setEditingRecord(null);
@@ -365,7 +354,7 @@ export const App: React.FC = () => {
     try {
       await CaseService.hardDeleteCase(deleteTarget.id);
       setCases((prev) => prev.filter((c) => c.id !== deleteTarget.id));
-      showToast('Case Docket Deleted', `Case ${deleteTarget.case_id} has been permanently deleted.`, 'warning');
+      showToast('Success', 'Case folder deleted successfully.', 'success');
       refreshDriveQuota();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);

@@ -119,6 +119,25 @@ export class CaseService {
     return `${prefix}${String(nextSeq).padStart(5, '0')}`;
   }
 
+  private static generateUuidV4(): string {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+      const bytes = new Uint8Array(16);
+      crypto.getRandomValues(bytes);
+      bytes[6] = (bytes[6] & 0x0f) | 0x40;
+      bytes[8] = (bytes[8] & 0x3f) | 0x80;
+      const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+      return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+    }
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+      const r = (Math.random() * 16) | 0;
+      const v = c === 'x' ? r : (r & 0x3) | 0x8;
+      return v.toString(16);
+    });
+  }
+
   public static async createCase(caseData: Omit<CaseRecord, 'id' | 'created_at' | 'updated_at' | 'deleted_at'>): Promise<CaseRecord> {
     const now = new Date().toISOString();
     const { data: userData } = await supabase.auth.getUser();
@@ -127,7 +146,7 @@ export class CaseService {
 
     const newRecord: CaseRecord = {
       ...caseData,
-      id: crypto.randomUUID ? crypto.randomUUID() : `ccps-${Date.now()}`,
+      id: this.generateUuidV4(),
       station: 'Caloocan City Police Station (CCPS)',
       created_by: ownerId,
       created_by_email: ownerEmail,
@@ -266,7 +285,7 @@ export class CaseService {
     } else {
       // Upsert: Create or update safely without throwing error
       updated = {
-        id: id || (updates.case_id ? `case-${updates.case_id}` : `ccps-${Date.now()}`),
+        id: id || this.generateUuidV4(),
         case_id: updates.case_id || 'CCPS-RECORD',
         blotter_number: updates.blotter_number || '',
         date_committed: updates.date_committed || now.split('T')[0],
