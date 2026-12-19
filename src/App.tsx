@@ -31,6 +31,11 @@ import { Footer } from './components/Footer';
 import { supabase } from './lib/supabase';
 import { AuthService, type AuthSecurityState } from './services/authService';
 import {
+  useIdleLogout,
+  stampLastActivity,
+  clearLastActivity,
+} from './hooks/useIdleLogout';
+import {
   Plus,
   FolderKanban,
   SlidersHorizontal,
@@ -165,7 +170,8 @@ export const App: React.FC = () => {
     };
   }, []);
 
-  const handleLogout = async () => {
+  const performLogout = useCallback(async (isIdleTimeout = false) => {
+    clearLastActivity();
     try {
       await AuthService.signOut();
     } catch {
@@ -175,11 +181,44 @@ export const App: React.FC = () => {
     if (isCloudConnected) {
       localStorage.removeItem('ccps_caloocan_case_dossiers_v2');
     }
+    setIsFormOpen(false);
+    setEditingRecord(null);
+    setViewingPdfRecord(null);
+    setDeleteTarget(null);
+    setIsFilterDrawerOpen(false);
+    setIsSupabaseModalOpen(false);
     setIsSecurityModalOpen(false);
     setSecurityState(null);
     setCases([]);
-    showToast('Signed Out', 'You have been signed out of the CCPS Terminal.', 'info');
+
+    if (isIdleTimeout) {
+      showToast(
+        'Session Timed Out',
+        'Signed out automatically after 30 minutes of inactivity.',
+        'warning'
+      );
+    } else {
+      showToast('Signed Out', 'You have been signed out of the CCPS Terminal.', 'info');
+    }
+  }, [isCloudConnected, showToast]);
+
+  const handleLogout = () => {
+    void performLogout(false);
   };
+
+  useIdleLogout({
+    isAuthenticated,
+    onIdleLogout: () => {
+      void performLogout(true);
+    },
+    onIdleWarning: () => {
+      showToast(
+        'Session Expiring Soon',
+        'No activity detected. You will be signed out in 1 minute.',
+        'warning'
+      );
+    },
+  });
 
   const refreshDriveQuota = useCallback(async () => {
     const quota = await CaseService.getGoogleDriveQuota();
@@ -611,6 +650,7 @@ export const App: React.FC = () => {
           onToggleTheme={toggleTheme}
           initialSecurityState={securityState}
           onLoginSuccess={(verifiedState) => {
+            stampLastActivity();
             setSecurityState(verifiedState);
             showToast(
               'Access Granted',
