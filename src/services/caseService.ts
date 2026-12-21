@@ -138,11 +138,52 @@ export class CaseService {
     });
   }
 
+  private static async ensureActiveAal2Session(): Promise<{ userId: string; email: string | null }> {
+    const [{ data: sessionData }, { data: aalData }] = await Promise.all([
+      supabase.auth.getSession(),
+      supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
+    ]);
+
+    if (!sessionData.session?.user || aalData?.currentLevel !== 'aal2') {
+      throw new Error('Session expired, please sign out and sign in again.');
+    }
+
+    return {
+      userId: sessionData.session.user.id,
+      email: sessionData.session.user.email ?? null,
+    };
+  }
+
+  private static throwMappedWriteError(
+    error: { code?: string; message?: string },
+    fallbackMessage: string
+  ): never {
+    const msg = error.message || '';
+    if (/case_stage|crime_classification|modus/i.test(msg)) {
+      throw new Error(
+        'Supabase table "case_folders" needs the new column (modus / case_stage / crime_classification). Open Cloud Database & Storage -> Copy SQL Schema and run it in Supabase SQL Editor.'
+      );
+    }
+    if (error.code === '42501' || /row-level security policy/i.test(msg)) {
+      throw new Error('Session expired, please sign out and sign in again.');
+    }
+    throw new Error(msg || fallbackMessage);
+  }
+
   public static async createCase(caseData: Omit<CaseRecord, 'id' | 'created_at' | 'updated_at' | 'deleted_at'>): Promise<CaseRecord> {
     const now = new Date().toISOString();
-    const { data: userData } = await supabase.auth.getUser();
-    const ownerId = userData?.user?.id || caseData.created_by || null;
-    const ownerEmail = userData?.user?.email || caseData.created_by_email || null;
+    let ownerId: string | null = caseData.created_by || null;
+    let ownerEmail: string | null = caseData.created_by_email || null;
+
+    if (this.isSupabaseActive) {
+      const verified = await this.ensureActiveAal2Session();
+      ownerId = verified.userId;
+      ownerEmail = verified.email || ownerEmail;
+    } else {
+      const { data: userData } = await supabase.auth.getUser();
+      ownerId = userData?.user?.id || ownerId;
+      ownerEmail = userData?.user?.email || ownerEmail;
+    }
 
     const newRecord: CaseRecord = {
       ...caseData,
@@ -196,12 +237,7 @@ export class CaseService {
         .single();
 
       if (error) {
-        if (/case_stage|crime_classification|modus/i.test(error.message || '')) {
-          throw new Error(
-            'Supabase table "case_folders" needs the new column (modus / case_stage / crime_classification). Open Cloud Database & Storage -> Copy SQL Schema and run it in Supabase SQL Editor.'
-          );
-        }
-        throw new Error(error.message || 'Failed to save case folder to Supabase.');
+        this.throwMappedWriteError(error, 'Failed to save case folder to Supabase.');
       }
       if (data) {
         newRecord.created_by = data.created_by ?? ownerId;
@@ -224,6 +260,8 @@ export class CaseService {
     const { created_by: _ignoredCreator, created_by_email: _ignoredEmail, ...safeUpdates } = updates;
 
     if (this.isSupabaseActive) {
+      await this.ensureActiveAal2Session();
+
       let { data, error } = await supabase
         .from('case_folders')
         .update({
@@ -249,12 +287,7 @@ export class CaseService {
       }
 
       if (error) {
-        if (/case_stage|crime_classification|modus/i.test(error.message || '')) {
-          throw new Error(
-            'Supabase table "case_folders" needs the new column (modus / case_stage / crime_classification). Open Cloud Database & Storage -> Copy SQL Schema and run it in Supabase SQL Editor.'
-          );
-        }
-        throw new Error(error.message || 'Failed to update case folder.');
+        this.throwMappedWriteError(error, 'Failed to update case folder.');
       }
 
       if (!data) {
