@@ -421,6 +421,14 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
       }
 
       setNewAttachments((prev) => [...prev, ...added]);
+      if (added.length > 0) {
+        setFormErrors((prev) => {
+          if (!prev.pdf) return prev;
+          const copy = { ...prev };
+          delete copy.pdf;
+          return copy;
+        });
+      }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       setUploadError(msg);
@@ -516,7 +524,9 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
       errors.iocName = 'Please select or enter at least one Investigator-on-Case';
     }
 
-    // PDF is optional; if none is attached, official CCPS docket PDF will be auto-generated upon save
+    if (existingAttachments.length + newAttachments.length === 0) {
+      errors.pdf = 'Please upload at least one PDF case folder file before saving.';
+    }
 
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
@@ -538,40 +548,8 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
 
       const finalIoc = getFinalIocString();
 
-      let allAttachments = [...existingAttachments, ...newAttachments];
-      let newPdfsToUpload = [...newAttachments];
-
-      // Auto-generate official docket PDF if case has no attachments yet
-      if (allAttachments.length === 0) {
-        const generatedBlob = generateOfficialCasePdf({
-          caseId: caseId || 'CCPS-TEMP',
-          blotterNumber: blotterNumber || 'IRF-CCPS-PENDING',
-          title: finalTitle,
-          dateCommitted: dateCommitted || new Date().toISOString().split('T')[0],
-          victimName: victimName || 'Complainant / Victim',
-          suspectName: suspectName.trim() || undefined,
-          suspectStatus: suspectStatus,
-          iocName: finalIoc || 'CCPS Investigator',
-          status,
-          caseStage,
-          crimeClassification,
-          modus: finalModus || undefined,
-          summary: summary || 'Official case docket recorded at Caloocan City Police Station (CCPS).',
-        });
-        const objectUrl = URL.createObjectURL(generatedBlob);
-        const autoAttachment: PdfAttachment = {
-          id: `gen-auto-pdf-${Date.now()}`,
-          name: `${caseId || 'CCPS'}_PNP_Case_Folder_Docket.pdf`,
-          size: generatedBlob.size,
-          uploaded_at: new Date().toISOString(),
-          url: objectUrl,
-          page_count: 1,
-          mime_type: 'application/pdf',
-          document_type: 'General Case Folder',
-        };
-        allAttachments = [autoAttachment];
-        newPdfsToUpload = [autoAttachment];
-      }
+      const allAttachments = [...existingAttachments, ...newAttachments];
+      const newPdfsToUpload = [...newAttachments];
 
       const hadExistingModus = Boolean(editRecord?.modus?.trim());
       const modusPayload = finalModus
@@ -1001,7 +979,7 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
           <div className="pt-1">
             <div className="mb-2 flex items-center justify-between gap-2">
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                PDF Case Folder Attachment <span className="text-slate-400 font-normal lowercase">(optional - auto-generated if empty)</span>
+                PDF Case Folder Attachment <span className="text-rose-500">*</span>
               </label>
               <button
                 type="button"
@@ -1045,7 +1023,9 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
               onClick={() => fileInputRef.current?.click()}
               className={`relative border-2 border-dashed rounded-2xl p-5 text-center cursor-pointer transition-all duration-200 ${isDragging
                 ? 'border-blue-500 bg-blue-50 dark:bg-blue-500/10 scale-[1.01]'
-                : 'border-slate-300 hover:border-slate-400 dark:border-slate-700 dark:hover:border-slate-500 bg-slate-50/80 hover:bg-slate-100/80 dark:bg-slate-950/40 dark:hover:bg-slate-950/70'
+                : formErrors.pdf
+                  ? 'border-rose-400 dark:border-rose-500/70 bg-rose-50/40 dark:bg-rose-950/20'
+                  : 'border-slate-300 hover:border-slate-400 dark:border-slate-700 dark:hover:border-slate-500 bg-slate-50/80 hover:bg-slate-100/80 dark:bg-slate-950/40 dark:hover:bg-slate-950/70'
                 }`}
             >
               <input
