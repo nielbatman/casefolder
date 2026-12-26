@@ -11,7 +11,13 @@ import {
   type PdfAttachment,
   type SuspectStatus,
 } from '../types/case';
-import { CaseService, type DriveQuotaInfo, type TransferProgress } from '../services/caseService';
+import {
+  CaseService,
+  MAX_PDF_FILE_SIZE_BYTES,
+  MAX_PDF_FILE_SIZE_MB,
+  type DriveQuotaInfo,
+  type TransferProgress,
+} from '../services/caseService';
 import { formatFileSize, generateOfficialCasePdf } from '../utils/pdfGenerator';
 import { IocSearchSelect } from './IocSearchSelect';
 import { CaseSearchSelect } from './CaseSearchSelect';
@@ -389,8 +395,8 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
         if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
           throw new Error(`"${file.name}" is not a valid PDF file.`);
         }
-        if (file.size > 25 * 1024 * 1024) {
-          throw new Error(`"${file.name}" exceeds the 25MB maximum size limit.`);
+        if (file.size > MAX_PDF_FILE_SIZE_BYTES) {
+          throw new Error(`"${file.name}" exceeds the ${MAX_PDF_FILE_SIZE_MB}MB maximum size limit.`);
         }
 
         setUploadProgress({
@@ -1051,7 +1057,7 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
                     {isDragging ? 'Drop CCPS Case Folder PDF here...' : 'Drag & drop Case Folder PDF or click to browse'}
                   </p>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Single or multi-page PDF documents (max 25MB per file)
+                    Single or multi-page PDF documents (max {MAX_PDF_FILE_SIZE_MB}MB per file)
                   </p>
                   {!victimName.trim() && (
                     <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-1 font-medium">

@@ -5,6 +5,9 @@ import { blobToDataUrl } from '../utils/pdfGenerator';
 
 const STORAGE_KEY = 'ccps_caloocan_case_dossiers_v2';
 
+export const MAX_PDF_FILE_SIZE_MB = 100;
+export const MAX_PDF_FILE_SIZE_BYTES = MAX_PDF_FILE_SIZE_MB * 1024 * 1024;
+
 export interface DriveQuotaInfo {
   limitBytes: number;
   usageBytes: number;
@@ -711,9 +714,8 @@ export class CaseService {
       throw new Error('Invalid file format. Only PDF documents are allowed.');
     }
 
-    const MAX_SIZE = 25 * 1024 * 1024;
-    if (file.size > MAX_SIZE) {
-      throw new Error('File exceeds the 25MB maximum size limit.');
+    if (file.size > MAX_PDF_FILE_SIZE_BYTES) {
+      throw new Error(`File exceeds the ${MAX_PDF_FILE_SIZE_MB}MB maximum size limit.`);
     }
 
     if (this.isSupabaseActive) {
