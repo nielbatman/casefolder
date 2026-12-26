@@ -73,6 +73,7 @@ export const Pagination: React.FC<PaginationProps> = ({
               className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
               aria-label="Rows per page"
             >
+              <option value={10}>10</option>
               <option value={15}>15</option>
               <option value={30}>30</option>
               <option value={50}>50</option>

@@ -609,9 +609,9 @@ export const App: React.FC = () => {
       });
   }, [cases, filters, sortField, sortOrder]);
 
-  // Pagination State (Default 15 rows per page)
+  // Pagination State (Default 10 rows per page)
   const [currentPage, setCurrentPage] = useState<number>(1);
-  const [pageSize, setPageSize] = useState<number>(15);
+  const [pageSize, setPageSize] = useState<number>(10);
 
   // Reset to page 1 whenever search or filter options change
   useEffect(() => {
