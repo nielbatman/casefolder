@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS public.case_folders (
     substation_or_section TEXT DEFAULT 'SIDMB',
     barangay TEXT DEFAULT 'Caloocan City',
     incident_location TEXT,
-    status TEXT NOT NULL DEFAULT 'Under Investigation' CHECK (status IN ('Under Investigation', 'Cleared', 'Solved')),
+    status TEXT NOT NULL DEFAULT 'Under Investigation' CHECK (status IN ('Under Investigation', 'Cleared', 'Solved', 'Amicably Settled')),
     case_stage TEXT,
     crime_classification TEXT,
     modus TEXT,
@@ -64,6 +64,8 @@ ALTER TABLE public.case_folders ADD COLUMN IF NOT EXISTS pdf_attachments JSONB D
 ALTER TABLE public.case_folders ADD COLUMN IF NOT EXISTS created_by UUID REFERENCES auth.users(id) ON DELETE SET NULL DEFAULT auth.uid();
 ALTER TABLE public.case_folders ADD COLUMN IF NOT EXISTS created_by_email TEXT;
 ALTER TABLE public.case_folders ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ DEFAULT NULL;
+ALTER TABLE public.case_folders DROP CONSTRAINT IF EXISTS case_folders_status_check;
+ALTER TABLE public.case_folders ADD CONSTRAINT case_folders_status_check CHECK (status IN ('Under Investigation', 'Cleared', 'Solved', 'Amicably Settled'));
 
 -- 2. Indexes for high-speed search and filtering
 CREATE INDEX IF NOT EXISTS idx_case_folders_case_id ON public.case_folders (case_id);

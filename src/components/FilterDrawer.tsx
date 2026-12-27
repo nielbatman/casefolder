@@ -63,7 +63,7 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
               Investigation Status
             </label>
             <div className="grid grid-cols-2 gap-2">
-              {(['All', 'Solved', 'Cleared', 'Under Investigation'] as (CaseStatus | 'All')[]).map((st) => (
+              {(['All', 'Solved', 'Cleared', 'Under Investigation', 'Amicably Settled'] as (CaseStatus | 'All')[]).map((st) => (
                 <button
                   key={st}
                   onClick={() => onFilterChange({ ...filters, status: st })}

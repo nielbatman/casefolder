@@ -24,6 +24,7 @@ interface StatusCounts {
   solved?: number;
   cleared?: number;
   underInvestigation?: number;
+  amicablySettled?: number;
 }
 
 interface FilterBarProps {
@@ -72,6 +73,12 @@ export const FilterBar: React.FC<FilterBarProps> = ({
       value: 'Under Investigation', 
       count: statusCounts.underInvestigation,
       activeClass: 'bg-gradient-to-r from-amber-600 to-orange-600 text-white shadow-md shadow-amber-500/25 border-transparent' 
+    },
+    { 
+      label: 'Amicably Settled', 
+      value: 'Amicably Settled', 
+      count: statusCounts.amicablySettled,
+      activeClass: 'bg-gradient-to-r from-violet-600 to-purple-600 text-white shadow-md shadow-violet-500/25 border-transparent' 
     },
   ];
 

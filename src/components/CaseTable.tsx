@@ -126,6 +126,13 @@ export const CaseTable: React.FC<CaseTableProps> = ({
             Cleared
           </span>
         );
+      case 'Amicably Settled':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-violet-50 text-violet-700 border border-violet-300/90 shadow-sm dark:bg-violet-500/15 dark:text-violet-300 dark:border-violet-500/30">
+            <span className="w-2 h-2 rounded-full bg-violet-500" />
+            Amicably Settled
+          </span>
+        );
       case 'Solved':
       default:
         return (

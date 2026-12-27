@@ -879,6 +879,7 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
                     <option value="At Large">At Large</option>
                     <option value="Detained at CCPS">Detained</option>
                     <option value="Referred to Prosecutor">Referred</option>
+                    <option value="Released">Released</option>
                     <option value="Unknown">Unknown</option>
                   </select>
                 </div>
@@ -960,6 +961,7 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
               <option value="Solved" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">Solved</option>
               <option value="Cleared" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">Cleared</option>
               <option value="Under Investigation" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">Under Investigation</option>
+              <option value="Amicably Settled" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">Amicably Settled</option>
             </select>
           </div>
 

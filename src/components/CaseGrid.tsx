@@ -81,6 +81,13 @@ export const CaseCard: React.FC<CaseCardProps> = ({
             Cleared
           </span>
         );
+      case 'Amicably Settled':
+        return (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-violet-50 text-violet-700 border border-violet-300 shadow-xs dark:bg-violet-500/15 dark:text-violet-300 dark:border-violet-500/30">
+            <span className="w-1.5 h-1.5 rounded-full bg-violet-500" />
+            Amicably Settled
+          </span>
+        );
       case 'Solved':
       default:
         return (
@@ -98,6 +105,8 @@ export const CaseCard: React.FC<CaseCardProps> = ({
         return 'from-amber-400 to-orange-500';
       case 'Cleared':
         return 'from-sky-400 to-blue-500';
+      case 'Amicably Settled':
+        return 'from-violet-400 to-purple-500';
       case 'Solved':
       default:
         return 'from-emerald-400 to-teal-500';

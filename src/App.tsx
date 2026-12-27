@@ -893,6 +893,7 @@ export const App: React.FC = () => {
             solved: cases.filter((c) => !c.deleted_at && c.status === 'Solved').length,
             cleared: cases.filter((c) => !c.deleted_at && c.status === 'Cleared').length,
             underInvestigation: cases.filter((c) => !c.deleted_at && c.status === 'Under Investigation').length,
+            amicablySettled: cases.filter((c) => !c.deleted_at && c.status === 'Amicably Settled').length,
           }}
         />
 

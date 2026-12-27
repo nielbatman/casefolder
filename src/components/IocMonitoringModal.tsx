@@ -32,6 +32,7 @@ interface IocStat {
   solved: number;
   cleared: number;
   underInvestigation: number;
+  amicablySettled: number;
   latestDate: string;
 }
 
@@ -97,6 +98,7 @@ export const IocMonitoringModal: React.FC<IocMonitoringModalProps> = ({
           solved: 0,
           cleared: 0,
           underInvestigation: 0,
+          amicablySettled: 0,
           latestDate: '',
         });
         normalizedLookup.set(normalizeName(name), name);
@@ -132,6 +134,7 @@ export const IocMonitoringModal: React.FC<IocMonitoringModalProps> = ({
                 solved: 0,
                 cleared: 0,
                 underInvestigation: 0,
+                amicablySettled: 0,
                 latestDate: '',
               };
               customMap.set(key, target);
@@ -142,6 +145,7 @@ export const IocMonitoringModal: React.FC<IocMonitoringModalProps> = ({
             target.total += 1;
             if (c.status === 'Solved') target.solved += 1;
             else if (c.status === 'Cleared') target.cleared += 1;
+            else if (c.status === 'Amicably Settled') target.amicablySettled += 1;
             else target.underInvestigation += 1;
 
             if (!target.latestDate || c.date_committed > target.latestDate) {
@@ -229,6 +233,7 @@ export const IocMonitoringModal: React.FC<IocMonitoringModalProps> = ({
       'Solved',
       'Cleared',
       'Under Investigation',
+      'Amicably Settled',
       'Latest Incident Date',
     ];
 
@@ -241,6 +246,7 @@ export const IocMonitoringModal: React.FC<IocMonitoringModalProps> = ({
       item.solved,
       item.cleared,
       item.underInvestigation,
+      item.amicablySettled,
       item.latestDate || '-',
     ]);
 
@@ -474,6 +480,11 @@ export const IocMonitoringModal: React.FC<IocMonitoringModalProps> = ({
                           {ioc.underInvestigation > 0 && (
                             <span className="text-amber-600 dark:text-amber-400">
                               Under Inv: {ioc.underInvestigation}
+                            </span>
+                          )}
+                          {ioc.amicablySettled > 0 && (
+                            <span className="text-violet-600 dark:text-violet-400">
+                              Settled: {ioc.amicablySettled}
                             </span>
                           )}
                           {ioc.latestDate && (

@@ -1,8 +1,8 @@
-export type CaseStatus = 'Under Investigation' | 'Cleared' | 'Solved';
+export type CaseStatus = 'Under Investigation' | 'Cleared' | 'Solved' | 'Amicably Settled';
 export type CaseStage = 'Consummated' | 'Frustrated' | 'Attempted';
 export type CrimeClassification = 'Index Crime' | 'Non-Index Crime' | 'Vehicular Incident';
 export type CasePriority = 'Low' | 'Medium' | 'High' | 'Critical';
-export type SuspectStatus = 'Arrested / Inquested' | 'At Large' | 'Detained at CCPS' | 'Referred to Prosecutor' | 'Unknown';
+export type SuspectStatus = 'Arrested / Inquested' | 'At Large' | 'Detained at CCPS' | 'Referred to Prosecutor' | 'Released' | 'Unknown';
 
 export const RECKLESS_IMPRUDENCE_CRIMES = [
   'Reckless Imprudence Resulting in Damage to Property',
