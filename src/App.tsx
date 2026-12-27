@@ -25,6 +25,7 @@ import { PdfViewerModal } from './components/PdfViewerModal';
 import { DeleteModal } from './components/DeleteModal';
 import { SupabaseModal } from './components/SupabaseModal';
 import { AccountSecurityModal } from './components/AccountSecurityModal';
+import { IocMonitoringModal } from './components/IocMonitoringModal';
 import { ToastContainer } from './components/Toast';
 import { LoginPage } from './components/LoginPage';
 import { Footer } from './components/Footer';
@@ -44,7 +45,8 @@ import {
   HardDrive,
   AlertTriangle,
   X,
-  Download
+  Download,
+  Users
 } from 'lucide-react';
 
 export const App: React.FC = () => {
@@ -90,6 +92,7 @@ export const App: React.FC = () => {
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false);
   const [isSupabaseModalOpen, setIsSupabaseModalOpen] = useState(false);
   const [isSecurityModalOpen, setIsSecurityModalOpen] = useState(false);
+  const [isIocMonitoringOpen, setIsIocMonitoringOpen] = useState(false);
 
   // Theme State (defaults to light mode)
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
@@ -188,6 +191,7 @@ export const App: React.FC = () => {
     setIsFilterDrawerOpen(false);
     setIsSupabaseModalOpen(false);
     setIsSecurityModalOpen(false);
+    setIsIocMonitoringOpen(false);
     setSecurityState(null);
     setCases([]);
 
@@ -460,11 +464,10 @@ export const App: React.FC = () => {
     }
   };
 
-  const { iocOptions, iocCounts } = useMemo(() => {
+  const { iocOptions, iocCounts, rosterUploadedCount, rosterTotalCount } = useMemo(() => {
     const counts: Record<string, number> = {};
-    const optionSet = new Set<string>(
-      CCPS_IOC_ROSTER.filter((name) => name !== 'Others')
-    );
+    const rosterNames = CCPS_IOC_ROSTER.filter((name) => name !== 'Others');
+    const optionSet = new Set<string>(rosterNames);
 
     for (const c of cases) {
       if (c.deleted_at || !c.ioc_name) continue;
@@ -486,9 +489,13 @@ export const App: React.FC = () => {
       }
     }
 
+    const uploadedRosterCount = rosterNames.filter((name) => (counts[name] || 0) > 0).length;
+
     return {
       iocOptions: Array.from(optionSet),
       iocCounts: counts,
+      rosterUploadedCount: uploadedRosterCount,
+      rosterTotalCount: rosterNames.length,
     };
   }, [cases]);
 
@@ -791,6 +798,21 @@ export const App: React.FC = () => {
                 </div>
               )}
 
+              <button
+                type="button"
+                onClick={() => setIsIocMonitoringOpen(true)}
+                className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl bg-amber-400/20 hover:bg-amber-400/30 active:scale-[0.98] backdrop-blur-md border border-amber-300/45 text-xs shadow-sm transition-all cursor-pointer"
+                title="View IOC upload compliance breakdown (Uploaded vs 0 Uploads)"
+              >
+                <Users className="w-4 h-4 text-amber-300 shrink-0" />
+                <div className="text-left">
+                  <span className="font-extrabold text-white block leading-tight">IOC Monitoring</span>
+                  <span className="text-[10px] text-amber-200 font-mono font-bold block">
+                    {rosterUploadedCount}/{rosterTotalCount} Uploaded
+                  </span>
+                </div>
+              </button>
+
               <div className="hidden sm:flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-amber-400/15 backdrop-blur-md border border-amber-300/30 text-xs text-amber-100 font-medium">
                 <span>New Case:</span>
                 <kbd className="text-[10px] bg-amber-300 text-[#07173E] px-2 py-0.5 rounded-lg border border-amber-200 font-mono font-bold shadow-xs">
@@ -1033,6 +1055,20 @@ export const App: React.FC = () => {
         }}
         onNotify={showToast}
         onLogout={handleLogout}
+      />
+
+      {/* IOC Upload Monitoring & Compliance Modal */}
+      <IocMonitoringModal
+        isOpen={isIocMonitoringOpen}
+        onClose={() => setIsIocMonitoringOpen(false)}
+        cases={cases}
+        isAdmin={securityState.isAdmin}
+        onSelectIoc={(iocName) =>
+          setFilters((prev) => ({
+            ...prev,
+            ioc: iocName,
+          }))
+        }
       />
 
       {/* Floating Download Progress Card */}
