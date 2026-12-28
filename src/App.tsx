@@ -224,11 +224,17 @@ export const App: React.FC = () => {
     },
   });
 
+  const isAdminUser = Boolean(securityState?.isAdmin);
+
   const refreshDriveQuota = useCallback(async () => {
+    if (!isAdminUser) {
+      setDriveQuota(null);
+      return null;
+    }
     const quota = await CaseService.getGoogleDriveQuota();
     setDriveQuota(quota);
     return quota;
-  }, []);
+  }, [isAdminUser]);
 
   // Initialize data and check connection
   const loadCases = useCallback(async () => {
@@ -244,11 +250,11 @@ export const App: React.FC = () => {
 
       const [res, quota] = await Promise.all([
         CaseService.getCases(true),
-        CaseService.getGoogleDriveQuota(),
+        isAdminUser ? CaseService.getGoogleDriveQuota() : Promise.resolve(null),
       ]);
       setCases(res.cases);
       setDriveQuota(quota);
-      if (quota && quota.level !== 'ok') {
+      if (isAdminUser && quota && quota.level !== 'ok') {
         const usedGb = (quota.usageBytes / 1024 ** 3).toFixed(2);
         const limitGb = (quota.limitBytes / 1024 ** 3).toFixed(2);
         showToast(
@@ -263,7 +269,7 @@ export const App: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [showToast]);
+  }, [showToast, isAdminUser]);
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -738,21 +744,36 @@ export const App: React.FC = () => {
             </div>
 
             {/* Station Quick Status & Hotkey Badge */}
-            <div className="flex items-center gap-3 flex-wrap">
-              <div className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 text-xs shadow-inner">
-                <span className="relative flex h-2.5 w-2.5">
+            <div className="grid grid-cols-2 gap-2.5 sm:flex sm:items-center sm:gap-3 sm:flex-wrap">
+              <div className="sm:order-1 flex items-center gap-2 sm:gap-2.5 px-2.5 py-2 sm:px-4 sm:py-2.5 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 text-xs shadow-inner min-w-0">
+                <span className="relative flex h-2.5 w-2.5 shrink-0">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                   <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400" />
                 </span>
-                <div>
-                  <span className="font-extrabold text-white block">Online</span>
-                  <span className="text-[10px] text-blue-100/80 font-mono">E-Case Folder System</span>
+                <div className="min-w-0">
+                  <span className="font-extrabold text-white text-[11px] sm:text-xs block leading-tight">Online</span>
+                  <span className="text-[9.5px] sm:text-[10px] text-blue-100/80 font-mono block truncate">E-Case Folder System</span>
                 </div>
               </div>
 
-              {driveQuota && (
+              <button
+                type="button"
+                onClick={() => setIsIocMonitoringOpen(true)}
+                className="sm:order-3 flex items-center gap-2 sm:gap-2.5 px-2.5 py-2 sm:px-3.5 sm:py-2.5 rounded-2xl bg-amber-400/20 hover:bg-amber-400/30 active:scale-[0.98] backdrop-blur-md border border-amber-300/45 text-xs shadow-sm transition-all cursor-pointer min-w-0"
+                title="View IOC upload compliance breakdown (Uploaded vs 0 Uploads)"
+              >
+                <Users className="w-4 h-4 text-amber-300 shrink-0" />
+                <div className="text-left min-w-0">
+                  <span className="font-extrabold text-white text-[11px] sm:text-xs block leading-tight truncate">IOC Monitoring</span>
+                  <span className="text-[9.5px] sm:text-[10px] text-amber-200 font-mono font-bold block truncate">
+                    {rosterUploadedCount}/{rosterTotalCount} Uploaded
+                  </span>
+                </div>
+              </button>
+
+              {securityState.isAdmin && driveQuota && (
                 <div
-                  className={`flex items-center gap-2.5 px-3.5 py-2 rounded-2xl backdrop-blur-md border text-xs shadow-inner ${
+                  className={`col-span-2 sm:col-span-1 sm:order-2 flex items-center gap-2.5 px-3 py-2 sm:px-3.5 sm:py-2 rounded-2xl backdrop-blur-md border text-xs shadow-inner ${
                     driveQuota.level === 'full' || driveQuota.level === 'critical'
                       ? 'bg-rose-950/60 border-rose-400/50'
                       : driveQuota.level === 'warning'
@@ -770,7 +791,7 @@ export const App: React.FC = () => {
                         : 'text-amber-300'
                     }`}
                   />
-                  <div className="min-w-[115px]">
+                  <div className="flex-1 sm:flex-none min-w-[115px]">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-bold text-white text-[11px]">
                         GDrive Storage
@@ -798,22 +819,7 @@ export const App: React.FC = () => {
                 </div>
               )}
 
-              <button
-                type="button"
-                onClick={() => setIsIocMonitoringOpen(true)}
-                className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl bg-amber-400/20 hover:bg-amber-400/30 active:scale-[0.98] backdrop-blur-md border border-amber-300/45 text-xs shadow-sm transition-all cursor-pointer"
-                title="View IOC upload compliance breakdown (Uploaded vs 0 Uploads)"
-              >
-                <Users className="w-4 h-4 text-amber-300 shrink-0" />
-                <div className="text-left">
-                  <span className="font-extrabold text-white block leading-tight">IOC Monitoring</span>
-                  <span className="text-[10px] text-amber-200 font-mono font-bold block">
-                    {rosterUploadedCount}/{rosterTotalCount} Uploaded
-                  </span>
-                </div>
-              </button>
-
-              <div className="hidden sm:flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-amber-400/15 backdrop-blur-md border border-amber-300/30 text-xs text-amber-100 font-medium">
+              <div className="hidden sm:flex sm:order-4 items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-amber-400/15 backdrop-blur-md border border-amber-300/30 text-xs text-amber-100 font-medium">
                 <span>New Case:</span>
                 <kbd className="text-[10px] bg-amber-300 text-[#07173E] px-2 py-0.5 rounded-lg border border-amber-200 font-mono font-bold shadow-xs">
                   Press N
@@ -823,8 +829,8 @@ export const App: React.FC = () => {
           </div>
         </div>
 
-        {/* Google Drive Storage Warning Banner (>= 80% used) */}
-        {driveQuota && driveQuota.level !== 'ok' && !isQuotaBannerDismissed && (
+        {/* Google Drive Storage Warning Banner (>= 80% used, Admin only) */}
+        {securityState.isAdmin && driveQuota && driveQuota.level !== 'ok' && !isQuotaBannerDismissed && (
           <div
             className={`mb-5 rounded-2xl p-4 border shadow-sm flex items-start justify-between gap-3 animate-slide-down ${
               driveQuota.level === 'warning'
@@ -1008,7 +1014,7 @@ export const App: React.FC = () => {
         onSave={handleCreateOrUpdateCase}
         editRecord={editingRecord}
         nextCaseId={nextCaseId}
-        driveQuota={driveQuota}
+        driveQuota={securityState.isAdmin ? driveQuota : null}
       />
 
       {/* PDF Viewer Side-Drawer / Modal */}
