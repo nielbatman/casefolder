@@ -157,6 +157,18 @@ export class CaseService {
     };
   }
 
+  private static isPlaceholderDocket(value?: string): boolean {
+    const normalized = (value || '').trim().toUpperCase();
+    return (
+      !normalized ||
+      normalized === 'N/A' ||
+      normalized === 'NA' ||
+      normalized === 'NONE' ||
+      normalized === 'SETTLED' ||
+      normalized === 'NO DOCKET'
+    );
+  }
+
   private static throwMappedWriteError(
     error: { code?: string; message?: string },
     fallbackMessage: string
@@ -169,6 +181,11 @@ export class CaseService {
     }
     if (error.code === '42501' || /row-level security policy/i.test(msg)) {
       throw new Error('Session expired, please sign out and sign in again.');
+    }
+    if (error.code === '23505' && /case_folders_case_id_key/i.test(msg)) {
+      throw new Error(
+        'Supabase still has the old unique constraint on Docket No. Run "ALTER TABLE public.case_folders DROP CONSTRAINT IF EXISTS case_folders_case_id_key;" in Supabase SQL Editor.'
+      );
     }
     throw new Error(msg || fallbackMessage);
   }
@@ -188,8 +205,11 @@ export class CaseService {
       ownerEmail = userData?.user?.email || ownerEmail;
     }
 
+    const normalizedCaseId = (caseData.case_id || '').trim() || 'N/A';
+
     const newRecord: CaseRecord = {
       ...caseData,
+      case_id: normalizedCaseId,
       id: this.generateUuidV4(),
       station: 'Caloocan City Police Station (CCPS)',
       created_by: ownerId,
@@ -260,7 +280,11 @@ export class CaseService {
 
   public static async updateCase(id: string, updates: Partial<CaseRecord>): Promise<CaseRecord> {
     const now = new Date().toISOString();
-    const { created_by: _ignoredCreator, created_by_email: _ignoredEmail, ...safeUpdates } = updates;
+    const { created_by: _ignoredCreator, created_by_email: _ignoredEmail, ...rawSafeUpdates } = updates;
+    const safeUpdates: Partial<CaseRecord> = { ...rawSafeUpdates };
+    if (typeof safeUpdates.case_id === 'string') {
+      safeUpdates.case_id = safeUpdates.case_id.trim() || 'N/A';
+    }
 
     if (this.isSupabaseActive) {
       await this.ensureActiveAal2Session();
@@ -275,14 +299,14 @@ export class CaseService {
         .select()
         .maybeSingle();
 
-      if (!data && !error && updates.case_id) {
+      if (!data && !error && safeUpdates.case_id && !this.isPlaceholderDocket(safeUpdates.case_id)) {
         const retry = await supabase
           .from('case_folders')
           .update({
             ...safeUpdates,
             updated_at: now,
           })
-          .eq('case_id', updates.case_id)
+          .eq('case_id', safeUpdates.case_id)
           .select()
           .maybeSingle();
         data = retry.data;
@@ -301,12 +325,12 @@ export class CaseService {
     const local = localStorage.getItem(STORAGE_KEY);
     const existing: CaseRecord[] = local ? JSON.parse(local) : getInitialCaseDossiers();
     
-    // Match by id OR by case_id
+    // Match by id OR by unique real case_id
     let index = existing.findIndex((c) => c.id === id);
-    if (index === -1 && updates.case_id) {
-      index = existing.findIndex((c) => c.case_id === updates.case_id);
+    if (index === -1 && safeUpdates.case_id && !this.isPlaceholderDocket(safeUpdates.case_id)) {
+      index = existing.findIndex((c) => c.case_id === safeUpdates.case_id);
     }
-    if (index === -1 && id) {
+    if (index === -1 && id && !this.isPlaceholderDocket(id)) {
       index = existing.findIndex((c) => c.case_id === id);
     }
 
@@ -816,7 +840,7 @@ export class CaseService {
 
       const { error } = await supabase
         .from('case_folders')
-        .upsert(recordsToInsert, { onConflict: 'case_id' });
+        .upsert(recordsToInsert, { onConflict: 'id' });
 
       if (error) {
         console.error('Supabase seed error:', error);

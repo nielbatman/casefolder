@@ -16,7 +16,7 @@ export const SUPABASE_SQL_SCHEMA = `-- =========================================
 -- 1. Create case_folders table (or add columns if existing)
 CREATE TABLE IF NOT EXISTS public.case_folders (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    case_id TEXT UNIQUE NOT NULL,
+    case_id TEXT NOT NULL,
     blotter_number TEXT,
     date_committed DATE NOT NULL,
     time_committed TEXT,
@@ -69,6 +69,7 @@ ALTER TABLE public.case_folders ADD CONSTRAINT case_folders_status_check CHECK (
 
 -- 2. Indexes for high-speed search and filtering
 CREATE INDEX IF NOT EXISTS idx_case_folders_case_id ON public.case_folders (case_id);
+ALTER TABLE public.case_folders DROP CONSTRAINT IF EXISTS case_folders_case_id_key;
 CREATE INDEX IF NOT EXISTS idx_case_folders_status ON public.case_folders (status);
 CREATE INDEX IF NOT EXISTS idx_case_folders_classification ON public.case_folders (crime_classification);
 CREATE INDEX IF NOT EXISTS idx_case_folders_modus ON public.case_folders (modus);

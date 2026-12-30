@@ -4,7 +4,7 @@ import { Shield, CheckCircle } from 'lucide-react';
 export const Footer: React.FC = () => {
   return (
     <footer className="w-full border-t border-slate-200/85 dark:border-slate-800/85 bg-white/75 dark:bg-slate-950/75 backdrop-blur-md py-2.5 sm:py-3 relative z-10 transition-colors mb-16 sm:mb-0">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
+      <div className="max-w-[1600px] mx-auto px-3 sm:px-5 lg:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
 
         {/* Left: Station Identity */}
         <div className="flex items-center gap-2 text-slate-600 dark:text-slate-400">

@@ -213,7 +213,7 @@ export const CaseTable: React.FC<CaseTableProps> = ({
           <thead>
             <tr className="border-b border-slate-200/90 dark:border-slate-800/80 bg-slate-100/80 dark:bg-slate-950/80 text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
 
-              <th scope="col" className="py-3.5 px-3 whitespace-nowrap min-w-[125px]">
+              <th scope="col" className="py-3.5 px-2.5 whitespace-nowrap">
                 <button
                   onClick={() => onSort('case_id')}
                   className="flex items-center gap-1.5 group text-slate-700 hover:text-blue-600 dark:text-slate-300 dark:hover:text-blue-400 cursor-pointer font-bold"
@@ -223,7 +223,7 @@ export const CaseTable: React.FC<CaseTableProps> = ({
                 </button>
               </th>
 
-              <th scope="col" className="py-3.5 px-3 min-w-[155px]">
+              <th scope="col" className="py-3.5 px-2.5 min-w-[160px]">
                 <button
                   onClick={() => onSort('title')}
                   className="flex items-center gap-1.5 group text-slate-700 hover:text-blue-600 dark:text-slate-300 dark:hover:text-blue-400 cursor-pointer font-bold"
@@ -233,7 +233,7 @@ export const CaseTable: React.FC<CaseTableProps> = ({
                 </button>
               </th>
 
-              <th scope="col" className="py-3.5 px-3 whitespace-nowrap min-w-[115px]">
+              <th scope="col" className="py-3.5 px-2.5 whitespace-nowrap">
                 <button
                   onClick={() => onSort('date_committed')}
                   className="flex items-center gap-1.5 group text-slate-700 hover:text-blue-600 dark:text-slate-300 dark:hover:text-blue-400 cursor-pointer font-bold"
@@ -243,19 +243,19 @@ export const CaseTable: React.FC<CaseTableProps> = ({
                 </button>
               </th>
 
-              <th scope="col" className="py-3.5 px-3 min-w-[120px]">
+              <th scope="col" className="py-3.5 px-2.5 min-w-[120px]">
                 <span>Victim</span>
               </th>
 
-              <th scope="col" className="py-3.5 px-3 min-w-[130px]">
+              <th scope="col" className="py-3.5 px-2.5 min-w-[120px]">
                 <span>Suspect</span>
               </th>
 
-              <th scope="col" className="py-3.5 px-3 min-w-[155px]">
+              <th scope="col" className="py-3.5 px-2.5 min-w-[140px]">
                 <span>IOC</span>
               </th>
 
-              <th scope="col" className="py-3.5 px-3 min-w-[120px]">
+              <th scope="col" className="py-3.5 px-2.5 whitespace-nowrap">
                 <button
                   onClick={() => onSort('status')}
                   className="flex items-center gap-1.5 group text-slate-700 hover:text-blue-600 dark:text-slate-300 dark:hover:text-blue-400 cursor-pointer font-bold"
@@ -268,7 +268,7 @@ export const CaseTable: React.FC<CaseTableProps> = ({
               {/* Actions Column (Sticky on right to never get clipped on narrow screens) */}
               <th
                 scope="col"
-                className="py-3.5 px-2 text-center min-w-[74px] w-[74px] sticky right-0 xl:static bg-slate-100/95 dark:bg-slate-950/95 backdrop-blur-md z-20 shadow-[-10px_0_15px_-4px_rgba(15,23,42,0.06)] xl:shadow-none border-l xl:border-l-0 border-slate-200/80 dark:border-slate-800"
+                className="py-3.5 px-2 text-center w-[64px] sticky right-0 xl:static bg-slate-100/95 dark:bg-slate-950/95 backdrop-blur-md z-20 shadow-[-10px_0_15px_-4px_rgba(15,23,42,0.06)] xl:shadow-none border-l xl:border-l-0 border-slate-200/80 dark:border-slate-800"
               >
                 <span>Actions</span>
               </th>
@@ -285,11 +285,20 @@ export const CaseTable: React.FC<CaseTableProps> = ({
                   className="hover:bg-blue-50/50 dark:hover:bg-slate-800/50 transition-colors group"
                 >
                   {/* Case Docket No. & IRF No. */}
-                  <td className="py-3.5 px-3 whitespace-nowrap">
-                    <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50/90 dark:bg-blue-950/70 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 font-mono font-bold text-xs shadow-xs">
-                      <FolderKanban className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                      <span>{record.case_id}</span>
-                    </div>
+                  <td className="py-3.5 px-2.5 whitespace-nowrap">
+                    {['N/A', 'NA', 'NONE', 'SETTLED', 'NO DOCKET', ''].includes(
+                      (record.case_id || '').trim().toUpperCase()
+                    ) ? (
+                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 font-mono font-semibold text-xs">
+                        <FolderKanban className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
+                        <span>{record.case_id?.trim() || 'N/A'}</span>
+                      </div>
+                    ) : (
+                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50/90 dark:bg-blue-950/70 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 font-mono font-bold text-xs shadow-xs">
+                        <FolderKanban className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                        <span>{record.case_id}</span>
+                      </div>
+                    )}
                     {record.blotter_number && (
                       <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400 mt-1 pl-1">
                         {record.blotter_number}
@@ -298,7 +307,7 @@ export const CaseTable: React.FC<CaseTableProps> = ({
                   </td>
 
                   {/* Charge / Offense */}
-                  <td className="py-3.5 px-3">
+                  <td className="py-3.5 px-2.5">
                     <div className="text-xs leading-snug font-bold text-slate-900 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
                       {record.title}
                     </div>
@@ -313,7 +322,7 @@ export const CaseTable: React.FC<CaseTableProps> = ({
                   </td>
 
                   {/* Date Committed */}
-                  <td className="py-3.5 px-3 text-xs text-slate-700 dark:text-slate-200 whitespace-nowrap font-medium">
+                  <td className="py-3.5 px-2.5 text-xs text-slate-700 dark:text-slate-200 whitespace-nowrap font-medium">
                     <div className="flex items-center gap-1.5">
                       <Calendar className="w-3.5 h-3.5 text-blue-500 dark:text-blue-400" />
                       <span className="font-mono">{record.date_committed}</span>
@@ -321,7 +330,7 @@ export const CaseTable: React.FC<CaseTableProps> = ({
                   </td>
 
                   {/* Complainant / Victim */}
-                  <td className="py-3.5 px-3 text-xs text-slate-700 dark:text-slate-200">
+                  <td className="py-3.5 px-2.5 text-xs text-slate-700 dark:text-slate-200">
                     <div className="flex items-center gap-2">
                       <div className="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold text-[10px] flex items-center justify-center flex-shrink-0 shadow-xs">
                         {getInitials(record.victim_name)}
@@ -333,7 +342,7 @@ export const CaseTable: React.FC<CaseTableProps> = ({
                   </td>
 
                   {/* Suspect / Respondent */}
-                  <td className="py-3.5 px-3 text-xs text-slate-700 dark:text-slate-200">
+                  <td className="py-3.5 px-2.5 text-xs text-slate-700 dark:text-slate-200">
                     <div>
                       <span className="line-clamp-1 font-semibold text-slate-800 dark:text-slate-200">
                         {record.suspect_name || 'Unidentified'}
@@ -347,7 +356,7 @@ export const CaseTable: React.FC<CaseTableProps> = ({
                   </td>
 
                   {/* Assigned IOC */}
-                  <td className="py-3.5 px-3 text-xs text-slate-700 dark:text-slate-200">
+                  <td className="py-3.5 px-2.5 text-xs text-slate-700 dark:text-slate-200">
                     <div className="flex items-center gap-2">
                       <div className="w-7 h-7 rounded-full bg-blue-100 dark:bg-blue-950/80 border border-blue-200 dark:border-blue-800 text-blue-600 dark:text-blue-400 flex items-center justify-center flex-shrink-0 shadow-xs">
                         <Shield className="w-3.5 h-3.5" />
@@ -369,7 +378,7 @@ export const CaseTable: React.FC<CaseTableProps> = ({
                   </td>
 
                   {/* Status Badge */}
-                  <td className="py-3.5 px-3 whitespace-nowrap">
+                  <td className="py-3.5 px-2.5 whitespace-nowrap">
                     {getStatusBadge(record.status)}
                   </td>
 

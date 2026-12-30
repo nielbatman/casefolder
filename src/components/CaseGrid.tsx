@@ -169,10 +169,19 @@ export const CaseCard: React.FC<CaseCardProps> = ({
         <div className="p-4 sm:p-5">
           {/* Top metadata row */}
           <div className="flex items-center justify-between gap-2 mb-3">
-            <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-blue-50 border border-blue-200 text-blue-700 dark:bg-blue-950/60 dark:border-blue-800 dark:text-blue-300 shadow-xs">
-              <FolderKanban className="w-3.5 h-3.5 text-blue-600" />
-              {record.case_id}
-            </span>
+            {['N/A', 'NA', 'NONE', 'SETTLED', 'NO DOCKET', ''].includes(
+              (record.case_id || '').trim().toUpperCase()
+            ) ? (
+              <span className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-slate-500 dark:bg-slate-800/80 dark:border-slate-700 dark:text-slate-400">
+                <FolderKanban className="w-3.5 h-3.5 text-slate-400" />
+                {record.case_id?.trim() || 'N/A'}
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-blue-50 border border-blue-200 text-blue-700 dark:bg-blue-950/60 dark:border-blue-800 dark:text-blue-300 shadow-xs">
+                <FolderKanban className="w-3.5 h-3.5 text-blue-600" />
+                {record.case_id}
+              </span>
+            )}
             <div>{getStatusBadge(record.status)}</div>
           </div>
 

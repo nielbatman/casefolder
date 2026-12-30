@@ -637,7 +637,6 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
 
   const validateForm = () => {
     const errors: Record<string, string> = {};
-    if (!caseId.trim()) errors.caseId = 'CCPS Docket Number is required';
     if (!dateCommitted) errors.dateCommitted = 'Date Committed is required';
 
     const hasUnselectedOffense = offenseList.some((item) => !item.selectedCrime.trim());
@@ -650,10 +649,6 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
       errors.offenses = 'Please manually enter the specific case / charge name for OTHERS.';
     } else if (getResolvedOffenseTitles().length === 0) {
       errors.offenses = 'Please select or enter at least one Offense / Charge.';
-    }
-
-    if (selectedModus === 'Others' && !customModusInput.trim()) {
-      errors.customModus = 'Please manually enter the specific modus';
     }
 
     if (!victimName.trim()) errors.victimName = 'Name of Complainant / Victim is required';
@@ -705,7 +700,7 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
 
       await onSave(
         {
-          case_id: caseId.trim(),
+          case_id: caseId.trim() || 'N/A',
           blotter_number: blotterNumber.trim(),
           title: finalTitle,
           date_committed: dateCommitted,
@@ -773,7 +768,7 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
-                Case Docket No. <span className="text-rose-500">*</span>
+                Case Docket No.
               </label>
               <input
                 type="text"
@@ -782,11 +777,6 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
                 placeholder="XV-02-INQ-26A-00001"
                 className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-300 dark:border-slate-700/80 text-slate-900 dark:text-white font-mono text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white dark:focus:bg-slate-950"
               />
-              {formErrors.caseId && (
-                <p className="text-xs text-rose-500 dark:text-rose-400 mt-1 flex items-center gap-1">
-                  <AlertCircle className="w-3.5 h-3.5" /> {formErrors.caseId}
-                </p>
-              )}
             </div>
 
             <div>
@@ -946,13 +936,6 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
                   if (nextModus !== 'Others') {
                     setCustomModusInput('');
                   }
-                  if (formErrors.customModus) {
-                    setFormErrors((prev) => {
-                      const copy = { ...prev };
-                      delete copy.customModus;
-                      return copy;
-                    });
-                  }
                 }}
                 className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/90 border border-slate-300 dark:border-slate-700/80 text-slate-900 dark:text-white font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white dark:focus:bg-slate-950 cursor-pointer"
               >
@@ -977,25 +960,10 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
                     type="text"
                     autoFocus
                     value={customModusInput}
-                    onChange={(e) => {
-                      setCustomModusInput(e.target.value);
-                      if (formErrors.customModus) {
-                        setFormErrors((prev) => {
-                          const copy = { ...prev };
-                          delete copy.customModus;
-                          return copy;
-                        });
-                      }
-                    }}
+                    onChange={(e) => setCustomModusInput(e.target.value)}
                     placeholder="Enter specific modus (e.g. Akyat-Bahay, Snatching, Budol-Budol)..."
                     className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-950 border border-blue-300 dark:border-blue-400/60 text-slate-900 dark:text-white text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-inner"
                   />
-                  {formErrors.customModus && (
-                    <p className="text-xs text-rose-500 dark:text-rose-400 flex items-center gap-1 font-medium">
-                      <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
-                      <span>{formErrors.customModus}</span>
-                    </p>
-                  )}
                 </div>
               )}
             </div>
@@ -1028,7 +996,7 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
                   <UserX className="w-3.5 h-3.5 text-slate-400" />
-                  <span>Name of Suspect / Respondent</span> <span className="text-slate-400 font-normal lowercase">(optional)</span>
+                  <span>Name of Suspect / Respondent</span>
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <input

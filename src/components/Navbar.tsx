@@ -35,7 +35,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   return (
     <>
       <header className="fixed top-0 left-0 right-0 z-40 w-full border-b border-slate-200/90 dark:border-slate-800/80 bg-white/95 dark:bg-slate-950/90 backdrop-blur-xl transition-all shadow-sm">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+        <div className="max-w-[1600px] mx-auto px-3 sm:px-5 lg:px-6">
           <div className="flex items-center justify-between min-h-[64px] sm:min-h-[72px] py-2 sm:py-2.5 gap-2 sm:gap-3">
 
           {/* PNP Caloocan City Police Station Official Identity */}

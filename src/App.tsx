@@ -736,7 +736,7 @@ export const App: React.FC = () => {
       />
 
       {/* Main CCPS Command Dashboard */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 relative z-10 pb-24 sm:pb-12">
+      <main className="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-5 lg:px-6 py-5 relative z-10 pb-24 sm:pb-12">
 
         {/* Caloocan City Police Station Official Command Header Card */}
         <div className="rounded-3xl p-5 sm:p-6 bg-gradient-to-br from-[#07173E] via-[#0B2A6F] to-[#113D99] border border-blue-900/60 dark:border-blue-800/70 shadow-xl shadow-blue-950/20 relative overflow-hidden mb-6">
