@@ -37,6 +37,7 @@ interface FilterBarProps {
   statusCounts?: StatusCounts;
   iocOptions?: string[];
   iocCounts?: Record<string, number>;
+  crimeOptions?: readonly string[];
 }
 
 export const FilterBar: React.FC<FilterBarProps> = ({
@@ -48,6 +49,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
   statusCounts = {},
   iocOptions = [],
   iocCounts,
+  crimeOptions = PNP_STANDARD_CRIMES,
 }) => {
   const statusOptions: { label: string; value: CaseStatus | 'All'; count?: number; activeClass: string }[] = [
     { 
@@ -166,7 +168,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
           <div className="hidden lg:block w-52">
             <CaseSearchSelect
               value={filters.category || 'All'}
-              options={PNP_STANDARD_CRIMES}
+              options={crimeOptions}
               onChange={(selectedCategory) =>
                 onFilterChange({ ...filters, category: selectedCategory })
               }

@@ -17,6 +17,7 @@ interface FilterDrawerProps {
   onFilterChange: (filters: CaseFilter) => void;
   iocOptions?: string[];
   iocCounts?: Record<string, number>;
+  crimeOptions?: readonly string[];
 }
 
 export const FilterDrawer: React.FC<FilterDrawerProps> = ({
@@ -26,6 +27,7 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
   onFilterChange,
   iocOptions = [],
   iocCounts,
+  crimeOptions = PNP_STANDARD_CRIMES,
 }) => {
   if (!isOpen) return null;
 
@@ -87,7 +89,7 @@ export const FilterDrawer: React.FC<FilterDrawerProps> = ({
             </label>
             <CaseSearchSelect
               value={filters.category || 'All'}
-              options={PNP_STANDARD_CRIMES}
+              options={crimeOptions}
               onChange={(selectedCategory) =>
                 onFilterChange({ ...filters, category: selectedCategory })
               }

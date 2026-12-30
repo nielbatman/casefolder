@@ -470,13 +470,30 @@ export const App: React.FC = () => {
     }
   };
 
-  const { iocOptions, iocCounts, rosterUploadedCount, rosterTotalCount } = useMemo(() => {
+  const { iocOptions, iocCounts, rosterUploadedCount, rosterTotalCount, crimeOptions } = useMemo(() => {
     const counts: Record<string, number> = {};
     const rosterNames = CCPS_IOC_ROSTER.filter((name) => name !== 'Others');
     const optionSet = new Set<string>(rosterNames);
+    const cirasBase = PNP_STANDARD_CRIMES.filter((name) => name !== 'OTHERS');
+    const crimeSet = new Set<string>(cirasBase);
 
     for (const c of cases) {
-      if (c.deleted_at || !c.ioc_name) continue;
+      if (c.deleted_at) continue;
+
+      if (c.title) {
+        const titleParts = c.title
+          .split(/\s*\|\s*/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+        for (const rawTitle of titleParts) {
+          const canonicalCrime =
+            Array.from(crimeSet).find((opt) => opt.toLowerCase() === rawTitle.toLowerCase()) ||
+            rawTitle;
+          crimeSet.add(canonicalCrime);
+        }
+      }
+
+      if (!c.ioc_name) continue;
       const parts = c.ioc_name
         .split(/[,;/]+/)
         .map((s) => s.trim())
@@ -502,6 +519,7 @@ export const App: React.FC = () => {
       iocCounts: counts,
       rosterUploadedCount: uploadedRosterCount,
       rosterTotalCount: rosterNames.length,
+      crimeOptions: [...Array.from(crimeSet), 'OTHERS'],
     };
   }, [cases]);
 
@@ -565,28 +583,39 @@ export const App: React.FC = () => {
         if (filters.category && filters.category !== 'All') {
           const titleUpper = (c.title || '').trim().toUpperCase();
           const categoryUpper = (c.category || '').trim().toUpperCase();
+          const titleParts = titleUpper
+            .split(/\s*\|\s*/)
+            .map((s) => s.trim())
+            .filter(Boolean);
 
           if (filters.category === 'OTHERS') {
-            const isStandard = PNP_STANDARD_CRIMES.some(
-              (crime) => crime !== 'OTHERS' && crime.toUpperCase() === titleUpper
-            );
-            if (isStandard) return false;
+            const hasOnlyStandard =
+              titleParts.length > 0 &&
+              titleParts.every((part) =>
+                PNP_STANDARD_CRIMES.some(
+                  (crime) => crime !== 'OTHERS' && crime.toUpperCase() === part
+                )
+              );
+            if (hasOnlyStandard) return false;
           } else {
             const targetUpper = filters.category.trim().toUpperCase();
             const isTargetReckless = targetUpper.startsWith('RECKLESS IMPRUDENCE');
-            const isCaseReckless =
-              titleUpper.startsWith('RECKLESS IMPRUDENCE') ||
-              categoryUpper.startsWith('RECKLESS IMPRUDENCE');
 
             if (isTargetReckless) {
-              if (titleUpper !== targetUpper && categoryUpper !== targetUpper) {
+              const matchesExactReckless =
+                titleParts.some((part) => part === targetUpper) ||
+                titleUpper === targetUpper ||
+                categoryUpper === targetUpper;
+              if (!matchesExactReckless) {
                 return false;
               }
             } else {
-              if (isCaseReckless) return false;
+              const matchesPart = titleParts.some(
+                (part) => part === targetUpper || part.includes(targetUpper)
+              );
               const matchesCategory = categoryUpper.includes(targetUpper);
               const matchesTitle = titleUpper.includes(targetUpper);
-              if (!matchesCategory && !matchesTitle) return false;
+              if (!matchesPart && !matchesCategory && !matchesTitle) return false;
             }
           }
         }
@@ -894,6 +923,7 @@ export const App: React.FC = () => {
           onOpenMobileDrawer={() => setIsFilterDrawerOpen(true)}
           iocOptions={iocOptions}
           iocCounts={iocCounts}
+          crimeOptions={crimeOptions}
           statusCounts={{
             all: cases.filter((c) => !c.deleted_at).length,
             solved: cases.filter((c) => !c.deleted_at && c.status === 'Solved').length,
@@ -1041,6 +1071,7 @@ export const App: React.FC = () => {
         onFilterChange={setFilters}
         iocOptions={iocOptions}
         iocCounts={iocCounts}
+        crimeOptions={crimeOptions}
       />
 
       {/* Supabase Connection & SQL Setup Modal */}

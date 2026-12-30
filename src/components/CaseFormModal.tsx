@@ -46,16 +46,97 @@ export const CRIME_CLASSIFICATIONS: CrimeClassification[] = [
   'Vehicular Incident',
 ];
 
+const INDEX_CRIME_PREFIXES = [
+  'murder',
+  'homicide',
+  'serious physical injuries',
+  'less serious physical injuries',
+  'slight physical injuries',
+  'physical injuries inflicted',
+  'physical injury',
+  'administering injurious substances',
+  'mutilation',
+  'rape',
+  'qualified rape',
+  'anti-rape law',
+  'sexual assault',
+  'qualified sexual assault',
+  'robbery',
+  'attempted and frustrated robbery',
+  'anti-highway robbery',
+  'theft',
+  'qualified theft',
+  'new anti-carnapping act',
+  'carnapping',
+  'kidnapping with homicide',
+  'kidnapping with rape',
+  'arson with homicide',
+  'special complex crime',
+];
+
 const getDefaultClassificationForCrime = (crime: string): CrimeClassification => {
-  if (crime === 'OTHERS') return 'Non-Index Crime';
+  const lower = crime.trim().toLowerCase();
+  if (!lower || lower === 'others') return 'Non-Index Crime';
   if (
-    RECKLESS_IMPRUDENCE_CRIMES.some(
-      (item) => item.toLowerCase() === crime.trim().toLowerCase()
-    )
+    lower.includes('reckless imprudence') ||
+    lower.includes('simple imprudence') ||
+    lower.includes('imprudence and negligence') ||
+    RECKLESS_IMPRUDENCE_CRIMES.some((item) => item.toLowerCase() === lower)
   ) {
     return 'Vehicular Incident';
   }
-  return 'Index Crime';
+  if (INDEX_CRIME_PREFIXES.some((prefix) => lower.startsWith(prefix))) {
+    return 'Index Crime';
+  }
+  return 'Non-Index Crime';
+};
+
+export const OFFENSE_SEPARATOR = ' | ';
+
+export interface OffenseFormEntry {
+  id: string;
+  selectedCrime: string;
+  customCrime: string;
+}
+
+export const parseOffensesFromRecord = (raw?: string): OffenseFormEntry[] => {
+  if (!raw || !raw.trim()) {
+    return [{ id: 'offense-1', selectedCrime: '', customCrime: '' }];
+  }
+  const trimmed = raw.trim();
+  const fullMatch = PNP_STANDARD_CRIMES.find(
+    (c) => c !== 'OTHERS' && c.toLowerCase() === trimmed.toLowerCase()
+  );
+  if (fullMatch) {
+    return [{ id: 'offense-1', selectedCrime: fullMatch, customCrime: '' }];
+  }
+
+  const parts = trimmed.split(/\s*\|\s*/).map((s) => s.trim()).filter(Boolean);
+  if (parts.length === 0) {
+    return [{ id: 'offense-1', selectedCrime: '', customCrime: '' }];
+  }
+  return parts.map((titlePart, idx) => {
+    const matched = PNP_STANDARD_CRIMES.find(
+      (c) => c !== 'OTHERS' && c.toLowerCase() === titlePart.toLowerCase()
+    );
+    if (matched) {
+      return { id: `offense-${idx + 1}`, selectedCrime: matched, customCrime: '' };
+    }
+    return { id: `offense-${idx + 1}`, selectedCrime: 'OTHERS', customCrime: titlePart };
+  });
+};
+
+const getDefaultClassificationForOffenses = (list: OffenseFormEntry[]): CrimeClassification => {
+  const resolved = list
+    .map((item) => (item.selectedCrime === 'OTHERS' ? item.customCrime.trim() : item.selectedCrime.trim()))
+    .filter(Boolean);
+
+  if (resolved.length === 0) return 'Non-Index Crime';
+
+  const classifications = resolved.map((crime) => getDefaultClassificationForCrime(crime));
+  if (classifications.includes('Index Crime')) return 'Index Crime';
+  if (classifications.includes('Vehicular Incident')) return 'Vehicular Incident';
+  return 'Non-Index Crime';
 };
 
 export const CCPS_IOC_ROSTER = [
@@ -181,11 +262,12 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
   const [blotterNumber, setBlotterNumber] = useState('');
   const [dateCommitted, setDateCommitted] = useState('');
 
-  // Case / Charge Dropdown + OTHERS pop-out
-  const [selectedCrime, setSelectedCrime] = useState<string>('ROBBERY');
-  const [customCrimeInput, setCustomCrimeInput] = useState<string>('');
+  // Case / Charge Multi-Offense List + OTHERS pop-out
+  const [offenseList, setOffenseList] = useState<OffenseFormEntry[]>([
+    { id: 'offense-1', selectedCrime: '', customCrime: '' },
+  ]);
   const [caseStage, setCaseStage] = useState<CaseStage>('Consummated');
-  const [crimeClassification, setCrimeClassification] = useState<CrimeClassification>('Index Crime');
+  const [crimeClassification, setCrimeClassification] = useState<CrimeClassification>('Non-Index Crime');
 
   // Modus Dropdown + Others pop-out
   const [selectedModus, setSelectedModus] = useState<string>('');
@@ -221,6 +303,64 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Handlers for dynamic multiple offenses
+  const handleAddOffense = () => {
+    setOffenseList((prev) => [
+      ...prev,
+      {
+        id: `offense-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+        selectedCrime: '',
+        customCrime: '',
+      },
+    ]);
+  };
+
+  const handleRemoveOffense = (id: string) => {
+    if (offenseList.length <= 1) return;
+    const nextList = offenseList.filter((item) => item.id !== id);
+    setOffenseList(nextList);
+    setCrimeClassification(getDefaultClassificationForOffenses(nextList));
+  };
+
+  const handleUpdateOffense = (
+    id: string,
+    field: 'selectedCrime' | 'customCrime',
+    value: string
+  ) => {
+    const nextList = offenseList.map((item) => {
+      if (item.id !== id) return item;
+      if (field === 'selectedCrime') {
+        return {
+          ...item,
+          selectedCrime: value,
+          customCrime: value === 'OTHERS' ? item.customCrime : '',
+        };
+      }
+      return { ...item, customCrime: value };
+    });
+    setOffenseList(nextList);
+    if (field === 'selectedCrime') {
+      setCrimeClassification(getDefaultClassificationForOffenses(nextList));
+    }
+    if (formErrors.offenses) {
+      setFormErrors((prev) => {
+        const copy = { ...prev };
+        delete copy.offenses;
+        return copy;
+      });
+    }
+  };
+
+  const getResolvedOffenseTitles = (): string[] => {
+    return offenseList
+      .map((item) =>
+        item.selectedCrime === 'OTHERS'
+          ? item.customCrime.trim().toUpperCase()
+          : item.selectedCrime.trim()
+      )
+      .filter(Boolean);
+  };
 
   // Handlers for dynamic multiple IOCs
   const handleAddIoc = () => {
@@ -279,21 +419,13 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
         setBlotterNumber(editRecord.blotter_number || '');
         setDateCommitted(editRecord.date_committed);
 
-        // Determine if title is in PNP_STANDARD_CRIMES or custom
-        const matched = PNP_STANDARD_CRIMES.find(
-          (c) => c !== 'OTHERS' && c.toLowerCase() === editRecord.title.trim().toLowerCase()
-        );
-        if (matched) {
-          setSelectedCrime(matched);
-          setCustomCrimeInput('');
-        } else {
-          setSelectedCrime('OTHERS');
-          setCustomCrimeInput(editRecord.title);
-        }
+        // Parse single or multiple offenses (supports legacy & CIRAS titles)
+        const parsedOffenses = parseOffensesFromRecord(editRecord.title);
+        setOffenseList(parsedOffenses);
 
         setCaseStage(editRecord.case_stage || 'Consummated');
         setCrimeClassification(
-          editRecord.crime_classification || getDefaultClassificationForCrime(matched || 'OTHERS')
+          editRecord.crime_classification || getDefaultClassificationForOffenses(parsedOffenses)
         );
 
         const rawModus = (editRecord.modus || '').trim();
@@ -326,10 +458,11 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
         setCaseId('');
         setBlotterNumber('');
         setDateCommitted(new Date().toISOString().split('T')[0]);
-        setSelectedCrime('ROBBERY');
-        setCustomCrimeInput('');
+        setOffenseList([
+          { id: `offense-init-${Date.now()}`, selectedCrime: '', customCrime: '' },
+        ]);
         setCaseStage('Consummated');
-        setCrimeClassification('Index Crime');
+        setCrimeClassification('Non-Index Crime');
         setSelectedModus('');
         setCustomModusInput('');
         setVictimName('');
@@ -443,7 +576,7 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
 
   // Generate Official PNP CCPS Case Folder PDF
   const handleGenerateOfficialCcpsPdf = () => {
-    const finalTitle = selectedCrime === 'OTHERS' ? (customCrimeInput || 'UNSPECIFIED OFFENSE') : selectedCrime;
+    const finalTitle = getResolvedOffenseTitles().join(OFFENSE_SEPARATOR) || 'UNSPECIFIED OFFENSE';
     const finalModus = selectedModus === 'Others' ? customModusInput.trim() : selectedModus.trim();
     const finalIoc = getFinalIocString() || 'CCPS Investigator';
 
@@ -507,10 +640,16 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
     if (!caseId.trim()) errors.caseId = 'CCPS Docket Number is required';
     if (!dateCommitted) errors.dateCommitted = 'Date Committed is required';
 
-    if (selectedCrime === 'OTHERS') {
-      if (!customCrimeInput.trim()) {
-        errors.customCrime = 'Please manually enter the specific case / charge name';
-      }
+    const hasUnselectedOffense = offenseList.some((item) => !item.selectedCrime.trim());
+    const hasEmptyCustomOffense = offenseList.some(
+      (item) => item.selectedCrime === 'OTHERS' && !item.customCrime.trim()
+    );
+    if (hasUnselectedOffense) {
+      errors.offenses = 'Please select an Offense / Charge for each row (or remove extra blank rows).';
+    } else if (hasEmptyCustomOffense) {
+      errors.offenses = 'Please manually enter the specific case / charge name for OTHERS.';
+    } else if (getResolvedOffenseTitles().length === 0) {
+      errors.offenses = 'Please select or enter at least one Offense / Charge.';
     }
 
     if (selectedModus === 'Others' && !customModusInput.trim()) {
@@ -541,9 +680,12 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
 
     setIsSubmitting(true);
     try {
-      const finalTitle = selectedCrime === 'OTHERS'
-        ? customCrimeInput.trim().toUpperCase()
-        : selectedCrime;
+      const resolvedTitles = getResolvedOffenseTitles();
+      const finalTitle = resolvedTitles.join(OFFENSE_SEPARATOR);
+      const finalCategory =
+        offenseList.length === 1
+          ? offenseList[0].selectedCrime
+          : resolvedTitles.join(OFFENSE_SEPARATOR);
       const finalModus =
         selectedModus === 'Others'
           ? customModusInput.trim()
@@ -576,7 +718,7 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
           case_stage: caseStage,
           crime_classification: crimeClassification,
           ...modusPayload,
-          category: selectedCrime,
+          category: finalCategory,
           summary: summary.trim(),
           pdf_attachments: allAttachments,
         },
@@ -719,47 +861,74 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
               </div>
             </div>
 
-            {/* Case Title / Charge (Searchable Dropdown + OTHERS pop-out) */}
+            {/* Case Title / Charge (Multi-Offense Searchable Dropdown + OTHERS pop-out) */}
             <div className="space-y-2">
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                Case <span className="text-rose-500">*</span>
+                Case / Offense <span className="text-rose-500">*</span>
               </label>
 
-              <CaseSearchSelect
-                value={selectedCrime}
-                options={PNP_STANDARD_CRIMES}
-                onChange={(nextCrime) => {
-                  setSelectedCrime(nextCrime);
-                  setCrimeClassification(getDefaultClassificationForCrime(nextCrime));
-                  if (nextCrime !== 'OTHERS') {
-                    setCustomCrimeInput('');
-                  }
-                }}
-                placeholder="Search case or charge (e.g. Robbery, Reckless Imprudence)..."
-              />
+              <div className="space-y-2">
+                {offenseList.map((offenseItem) => (
+                  <div key={offenseItem.id} className="space-y-2">
+                    <div className="flex items-center gap-2">
+                      <CaseSearchSelect
+                        value={offenseItem.selectedCrime}
+                        options={PNP_STANDARD_CRIMES}
+                        onChange={(nextCrime) =>
+                          handleUpdateOffense(offenseItem.id, 'selectedCrime', nextCrime)
+                        }
+                        placeholder="Search CIRAS offense (e.g. Murder, 9165, Theft, Reckless)..."
+                      />
 
-              {/* Pop-out Box when OTHERS is selected */}
-              {selectedCrime === 'OTHERS' && (
-                <div className="p-3.5 rounded-2xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-500/40 shadow-sm animate-slide-down space-y-2">
-                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-blue-700 dark:text-blue-300">
-                    <PenTool className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
-                    <span>Manual Case Entry (Pop-out Box)</span>
+                      {offenseList.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveOffense(offenseItem.id)}
+                          className="p-2.5 text-slate-400 hover:text-rose-500 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl transition-colors cursor-pointer flex-shrink-0"
+                          title="Remove this offense"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Pop-out Box when OTHERS is selected */}
+                    {offenseItem.selectedCrime === 'OTHERS' && (
+                      <div className="p-3.5 rounded-2xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-500/40 shadow-sm animate-slide-down space-y-2">
+                        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-blue-700 dark:text-blue-300">
+                          <PenTool className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
+                          <span>Manual Offense Entry (Pop-out Box)</span>
+                        </div>
+                        <input
+                          type="text"
+                          autoFocus
+                          value={offenseItem.customCrime}
+                          onChange={(e) =>
+                            handleUpdateOffense(offenseItem.id, 'customCrime', e.target.value)
+                          }
+                          placeholder="Enter specific offense or charge (e.g. VIOLATION OF CITY ORDINANCE)..."
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-950 border border-blue-300 dark:border-blue-400/60 text-slate-900 dark:text-white text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-inner"
+                        />
+                      </div>
+                    )}
                   </div>
-                  <input
-                    type="text"
-                    autoFocus
-                    value={customCrimeInput}
-                    onChange={(e) => setCustomCrimeInput(e.target.value)}
-                    placeholder="Enter specific offense or charge (e.g. VIOLATION OF RA 9165, ESTAFA, VAWC)..."
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-950 border border-blue-300 dark:border-blue-400/60 text-slate-900 dark:text-white text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-inner"
-                  />
-                  {formErrors.customCrime && (
-                    <p className="text-xs text-rose-500 dark:text-rose-400 flex items-center gap-1 font-medium">
-                      <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
-                      <span>{formErrors.customCrime}</span>
-                    </p>
-                  )}
-                </div>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={handleAddOffense}
+                className="mt-1 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-blue-500 hover:text-blue-600 dark:hover:border-blue-400 dark:hover:text-blue-400 text-slate-600 dark:text-slate-300 text-xs font-semibold transition-colors cursor-pointer active:scale-95"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Offense</span>
+              </button>
+
+              {formErrors.offenses && (
+                <p className="text-xs text-rose-500 dark:text-rose-400 flex items-center gap-1 font-medium">
+                  <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
+                  <span>{formErrors.offenses}</span>
+                </p>
               )}
             </div>
 

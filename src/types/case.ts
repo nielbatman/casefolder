@@ -1,3 +1,5 @@
+import { CIRAS_OFFENSES } from '../data/cirasOffenses';
+
 export type CaseStatus = 'Under Investigation' | 'Cleared' | 'Solved' | 'Amicably Settled';
 export type CaseStage = 'Consummated' | 'Frustrated' | 'Attempted';
 export type CrimeClassification = 'Index Crime' | 'Non-Index Crime' | 'Vehicular Incident';
@@ -5,28 +7,18 @@ export type CasePriority = 'Low' | 'Medium' | 'High' | 'Critical';
 export type SuspectStatus = 'Arrested / Inquested' | 'At Large' | 'Detained at CCPS' | 'Referred to Prosecutor' | 'Released' | 'Unknown';
 
 export const RECKLESS_IMPRUDENCE_CRIMES = [
-  'Reckless Imprudence Resulting in Damage to Property',
-  'Reckless Imprudence Resulting in Slight Physical Injuries',
-  'Reckless Imprudence Resulting in Less Serious Physical Injuries',
-  'Reckless Imprudence Resulting in Serious Physical Injuries',
-  'Reckless Imprudence Resulting in Homicide',
-  'Reckless Imprudence Resulting in Damage to Property with Physical Injuries',
-  'Reckless Imprudence Resulting in Homicide and Damage to Property',
-  'Reckless Imprudence Resulting in Homicide with Physical Injuries and Damage to Property',
-  'Reckless Imprudence Resulting in Multiple Homicide / Multiple Physical Injuries',
+  'RECKLESS IMPRUDENCE RESULTING TO DAMAGE TO PROPERTY RPC Art 365',
+  'RECKLESS IMPRUDENCE RESULTING TO HOMICIDE RPC Art 365',
+  'RECKLESS IMPRUDENCE RESULTING TO MULTIPLE DAMAGE TO PROPERTY RPC Art 365',
+  'RECKLESS IMPRUDENCE RESULTING TO MULTIPLE HOMICIDE RPC Art 365',
+  'RECKLESS IMPRUDENCE RESULTING TO MULTIPLE PHYSICAL INJURY RPC Art 365',
+  'RECKLESS IMPRUDENCE RESULTING TO PHYSICAL INJURY RPC Art 365',
+  'SIMPLE IMPRUDENCE RPC Art 365',
+  'IMPRUDENCE AND NEGLIGENCE (RECKLESS IMPRUDENCE) RPC Art. 365',
 ] as const;
 
 export const PNP_STANDARD_CRIMES = [
-  'MURDER',
-  'HOMICIDE',
-  'PHYSICAL INJURY',
-  'RAPE',
-  'ROBBERY',
-  'THEFT',
-  'CARNAPPING MC',
-  'CARNAPPING MV',
-  'SPECIAL COMPLEX CRIME',
-  ...RECKLESS_IMPRUDENCE_CRIMES,
+  ...CIRAS_OFFENSES,
   'OTHERS',
 ] as const;
 

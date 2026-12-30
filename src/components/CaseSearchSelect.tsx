@@ -77,9 +77,10 @@ export const CaseSearchSelect: React.FC<CaseSearchSelectProps> = ({
   const hasOthersOption = options.includes('OTHERS');
   const isFilterMode = variant === 'filter';
   const isAllSelected = Boolean(allOptionLabel && (!value || value === 'All'));
+  const hasSelection = isAllSelected || Boolean(value);
   const displayLabel = isAllSelected
     ? allOptionLabel
-    : value || 'Select Case / Charge...';
+    : value || 'Select Offense / Charge...';
 
   const handleSelect = (selected: string) => {
     onChange(selected);
@@ -114,7 +115,13 @@ export const CaseSearchSelect: React.FC<CaseSearchSelectProps> = ({
               }`}
             />
           )}
-          <span className={isFilterMode ? 'truncate' : 'leading-snug break-words'}>
+          <span
+            className={
+              isFilterMode
+                ? 'truncate'
+                : `leading-snug break-words ${!hasSelection ? 'text-slate-400 dark:text-slate-500 font-medium' : ''}`
+            }
+          >
             {displayLabel}
           </span>
         </span>
@@ -179,21 +186,26 @@ export const CaseSearchSelect: React.FC<CaseSearchSelectProps> = ({
                   }
                 }}
                 placeholder={placeholder}
-                className="w-full pl-8 pr-8 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full pl-8 pr-20 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchQuery('');
-                    searchInputRef.current?.focus();
-                  }}
-                  className="absolute right-2.5 p-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
-                  aria-label="Clear case search"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
+              <span className="absolute right-2.5 flex items-center gap-1">
+                <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500 pointer-events-none">
+                  {filteredOptions.length}
+                </span>
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery('');
+                      searchInputRef.current?.focus();
+                    }}
+                    className="p-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+                    aria-label="Clear case search"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </span>
             </div>
           </div>
 

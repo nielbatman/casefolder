@@ -299,7 +299,7 @@ export const CaseTable: React.FC<CaseTableProps> = ({
 
                   {/* Charge / Offense */}
                   <td className="py-3.5 px-3">
-                    <div className="font-bold text-slate-900 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                    <div className="text-xs leading-snug font-bold text-slate-900 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
                       {record.title}
                     </div>
                     <CaseClassificationBadges

@@ -177,7 +177,7 @@ export const CaseCard: React.FC<CaseCardProps> = ({
           </div>
 
           {/* Title & Charge */}
-          <h3 className="font-extrabold text-base text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors line-clamp-2 mb-1">
+          <h3 className="font-extrabold text-sm leading-snug text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors line-clamp-2 mb-1">
             {record.title}
           </h3>
 
