@@ -97,32 +97,62 @@ export interface OffenseFormEntry {
   id: string;
   selectedCrime: string;
   customCrime: string;
+  stage: CaseStage;
 }
 
-export const parseOffensesFromRecord = (raw?: string): OffenseFormEntry[] => {
-  if (!raw || !raw.trim()) {
-    return [{ id: 'offense-1', selectedCrime: '', customCrime: '' }];
+const normalizeSingleStage = (raw?: string): CaseStage => {
+  const matched = CASE_STAGES.find(
+    (st) => st.toLowerCase() === (raw || '').trim().toLowerCase()
+  );
+  return matched || 'Consummated';
+};
+
+export const parseOffensesFromRecord = (
+  rawTitle?: string,
+  rawStage?: string
+): OffenseFormEntry[] => {
+  const stageParts = (rawStage || '')
+    .split(/\s*\|\s*/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const getStageAt = (idx: number): CaseStage =>
+    normalizeSingleStage(stageParts[idx] || stageParts[0]);
+
+  if (!rawTitle || !rawTitle.trim()) {
+    return [{ id: 'offense-1', selectedCrime: '', customCrime: '', stage: getStageAt(0) }];
   }
-  const trimmed = raw.trim();
+  const trimmed = rawTitle.trim();
   const fullMatch = PNP_STANDARD_CRIMES.find(
     (c) => c !== 'OTHERS' && c.toLowerCase() === trimmed.toLowerCase()
   );
   if (fullMatch) {
-    return [{ id: 'offense-1', selectedCrime: fullMatch, customCrime: '' }];
+    return [
+      { id: 'offense-1', selectedCrime: fullMatch, customCrime: '', stage: getStageAt(0) },
+    ];
   }
 
   const parts = trimmed.split(/\s*\|\s*/).map((s) => s.trim()).filter(Boolean);
   if (parts.length === 0) {
-    return [{ id: 'offense-1', selectedCrime: '', customCrime: '' }];
+    return [{ id: 'offense-1', selectedCrime: '', customCrime: '', stage: getStageAt(0) }];
   }
   return parts.map((titlePart, idx) => {
     const matched = PNP_STANDARD_CRIMES.find(
       (c) => c !== 'OTHERS' && c.toLowerCase() === titlePart.toLowerCase()
     );
     if (matched) {
-      return { id: `offense-${idx + 1}`, selectedCrime: matched, customCrime: '' };
+      return {
+        id: `offense-${idx + 1}`,
+        selectedCrime: matched,
+        customCrime: '',
+        stage: getStageAt(idx),
+      };
     }
-    return { id: `offense-${idx + 1}`, selectedCrime: 'OTHERS', customCrime: titlePart };
+    return {
+      id: `offense-${idx + 1}`,
+      selectedCrime: 'OTHERS',
+      customCrime: titlePart,
+      stage: getStageAt(idx),
+    };
   });
 };
 
@@ -262,11 +292,10 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
   const [blotterNumber, setBlotterNumber] = useState('');
   const [dateCommitted, setDateCommitted] = useState('');
 
-  // Case / Charge Multi-Offense List + OTHERS pop-out
+  // Case / Charge Multi-Offense List (with per-offense Stage) + OTHERS pop-out
   const [offenseList, setOffenseList] = useState<OffenseFormEntry[]>([
-    { id: 'offense-1', selectedCrime: '', customCrime: '' },
+    { id: 'offense-1', selectedCrime: '', customCrime: '', stage: 'Consummated' },
   ]);
-  const [caseStage, setCaseStage] = useState<CaseStage>('Consummated');
   const [crimeClassification, setCrimeClassification] = useState<CrimeClassification>('Non-Index Crime');
 
   // Modus Dropdown + Others pop-out
@@ -312,6 +341,7 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
         id: `offense-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
         selectedCrime: '',
         customCrime: '',
+        stage: 'Consummated',
       },
     ]);
   };
@@ -325,7 +355,7 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
 
   const handleUpdateOffense = (
     id: string,
-    field: 'selectedCrime' | 'customCrime',
+    field: 'selectedCrime' | 'customCrime' | 'stage',
     value: string
   ) => {
     const nextList = offenseList.map((item) => {
@@ -336,6 +366,9 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
           selectedCrime: value,
           customCrime: value === 'OTHERS' ? item.customCrime : '',
         };
+      }
+      if (field === 'stage') {
+        return { ...item, stage: value as CaseStage };
       }
       return { ...item, customCrime: value };
     });
@@ -360,6 +393,16 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
           : item.selectedCrime.trim()
       )
       .filter(Boolean);
+  };
+
+  const getResolvedCaseStageString = (): string => {
+    const stages = offenseList
+      .filter((item) =>
+        item.selectedCrime === 'OTHERS' ? item.customCrime.trim() : item.selectedCrime.trim()
+      )
+      .map((item) => item.stage || 'Consummated');
+    if (stages.length === 0) return 'Consummated';
+    return stages.join(OFFENSE_SEPARATOR);
   };
 
   // Handlers for dynamic multiple IOCs
@@ -419,11 +462,10 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
         setBlotterNumber(editRecord.blotter_number || '');
         setDateCommitted(editRecord.date_committed);
 
-        // Parse single or multiple offenses (supports legacy & CIRAS titles)
-        const parsedOffenses = parseOffensesFromRecord(editRecord.title);
+        // Parse single or multiple offenses with per-offense stages
+        const parsedOffenses = parseOffensesFromRecord(editRecord.title, editRecord.case_stage);
         setOffenseList(parsedOffenses);
 
-        setCaseStage(editRecord.case_stage || 'Consummated');
         setCrimeClassification(
           editRecord.crime_classification || getDefaultClassificationForOffenses(parsedOffenses)
         );
@@ -459,9 +501,8 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
         setBlotterNumber('');
         setDateCommitted(new Date().toISOString().split('T')[0]);
         setOffenseList([
-          { id: `offense-init-${Date.now()}`, selectedCrime: '', customCrime: '' },
+          { id: `offense-init-${Date.now()}`, selectedCrime: '', customCrime: '', stage: 'Consummated' },
         ]);
-        setCaseStage('Consummated');
         setCrimeClassification('Non-Index Crime');
         setSelectedModus('');
         setCustomModusInput('');
@@ -590,7 +631,7 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
       suspectStatus: suspectStatus,
       iocName: finalIoc,
       status,
-      caseStage,
+      caseStage: getResolvedCaseStageString(),
       crimeClassification,
       modus: finalModus || undefined,
       summary: summary || 'Operatives of Caloocan City Police Station responded to the incident scene and conducted initial investigation.',
@@ -710,7 +751,7 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
           ioc_name: finalIoc,
           station: 'Caloocan City Police Station (CCPS)',
           status,
-          case_stage: caseStage,
+          case_stage: getResolvedCaseStageString(),
           crime_classification: crimeClassification,
           ...modusPayload,
           category: finalCategory,
@@ -793,74 +834,61 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
             </div>
           </div>
 
-          {/* Row 2: Date Committed */}
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
-              <Calendar className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-              <span>Date Committed</span> <span className="text-rose-500">*</span>
-            </label>
-            <input
-              type="date"
-              value={dateCommitted}
-              onChange={(e) => setDateCommitted(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-300 dark:border-slate-700/80 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white dark:focus:bg-slate-950"
-            />
-            {formErrors.dateCommitted && (
-              <p className="text-xs text-rose-500 dark:text-rose-400 mt-1 flex items-center gap-1">
-                <AlertCircle className="w-3.5 h-3.5" /> {formErrors.dateCommitted}
-              </p>
-            )}
-          </div>
-
-          {/* Row 3: Stage of Case & Crime Classification, followed by Case Title / Charge */}
-          <div className="space-y-4">
-            {/* Stage of Case & Crime Classification */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
-                  Stage of Case <span className="text-rose-500">*</span>
-                </label>
-                <select
-                  value={caseStage}
-                  onChange={(e) => setCaseStage(e.target.value as CaseStage)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/90 border border-slate-300 dark:border-slate-700/80 text-slate-900 dark:text-white font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white dark:focus:bg-slate-950 cursor-pointer"
-                >
-                  {CASE_STAGES.map((stage) => (
-                    <option key={stage} value={stage} className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">
-                      {stage}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
-                  Classification <span className="text-rose-500">*</span>
-                </label>
-                <select
-                  value={crimeClassification}
-                  onChange={(e) => setCrimeClassification(e.target.value as CrimeClassification)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/90 border border-slate-300 dark:border-slate-700/80 text-slate-900 dark:text-white font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white dark:focus:bg-slate-950 cursor-pointer"
-                >
-                  {CRIME_CLASSIFICATIONS.map((cls) => (
-                    <option key={cls} value={cls} className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">
-                      {cls}
-                    </option>
-                  ))}
-                </select>
-              </div>
+          {/* Row 2: Date Committed & Crime Classification */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                <span>Date Committed</span> <span className="text-rose-500">*</span>
+              </label>
+              <input
+                type="date"
+                value={dateCommitted}
+                onChange={(e) => setDateCommitted(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-300 dark:border-slate-700/80 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white dark:focus:bg-slate-950"
+              />
+              {formErrors.dateCommitted && (
+                <p className="text-xs text-rose-500 dark:text-rose-400 mt-1 flex items-center gap-1">
+                  <AlertCircle className="w-3.5 h-3.5" /> {formErrors.dateCommitted}
+                </p>
+              )}
             </div>
 
-            {/* Case Title / Charge (Multi-Offense Searchable Dropdown + OTHERS pop-out) */}
-            <div className="space-y-2">
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                Case / Offense <span className="text-rose-500">*</span>
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                Classification <span className="text-rose-500">*</span>
               </label>
+              <select
+                value={crimeClassification}
+                onChange={(e) => setCrimeClassification(e.target.value as CrimeClassification)}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/90 border border-slate-300 dark:border-slate-700/80 text-slate-900 dark:text-white font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white dark:focus:bg-slate-950 cursor-pointer"
+              >
+                {CRIME_CLASSIFICATIONS.map((cls) => (
+                  <option key={cls} value={cls} className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">
+                    {cls}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* Row 3: Multi-Offense (with per-offense Stage of Case) & Modus */}
+          <div className="space-y-4">
+            {/* Case Title / Charge (Multi-Offense Searchable Dropdown + Stage + OTHERS pop-out) */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                  Case / Offense <span className="text-rose-500">*</span>
+                </label>
+                <span className="hidden sm:inline-block text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 pr-1">
+                  Stage of Case
+                </span>
+              </div>
 
               <div className="space-y-2">
                 {offenseList.map((offenseItem) => (
                   <div key={offenseItem.id} className="space-y-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                       <CaseSearchSelect
                         value={offenseItem.selectedCrime}
                         options={PNP_STANDARD_CRIMES}
@@ -870,16 +898,34 @@ export const CaseFormModal: React.FC<CaseFormModalProps> = ({
                         placeholder="Search CIRAS offense (e.g. Murder, 9165, Theft, Reckless)..."
                       />
 
-                      {offenseList.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveOffense(offenseItem.id)}
-                          className="p-2.5 text-slate-400 hover:text-rose-500 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl transition-colors cursor-pointer flex-shrink-0"
-                          title="Remove this offense"
+                      <div className="flex items-center gap-2 shrink-0">
+                        <select
+                          value={offenseItem.stage}
+                          onChange={(e) =>
+                            handleUpdateOffense(offenseItem.id, 'stage', e.target.value)
+                          }
+                          aria-label="Stage of Case"
+                          title="Stage of Case"
+                          className="flex-1 sm:w-36 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/90 border border-slate-300 dark:border-slate-700/80 text-slate-900 dark:text-white font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white dark:focus:bg-slate-950 cursor-pointer"
                         >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      )}
+                          {CASE_STAGES.map((stage) => (
+                            <option key={stage} value={stage} className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">
+                              {stage}
+                            </option>
+                          ))}
+                        </select>
+
+                        {offenseList.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveOffense(offenseItem.id)}
+                            className="p-2.5 text-slate-400 hover:text-rose-500 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl transition-colors cursor-pointer flex-shrink-0"
+                            title="Remove this offense"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
                     </div>
 
                     {/* Pop-out Box when OTHERS is selected */}

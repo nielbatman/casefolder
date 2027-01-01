@@ -1,10 +1,10 @@
 import React from 'react';
-import type { CaseStage, CrimeClassification } from '../types/case';
+import type { CrimeClassification } from '../types/case';
 
 interface CaseClassificationBadgesProps {
   title?: string;
   category?: string;
-  caseStage?: CaseStage;
+  caseStage?: string;
   crimeClassification?: CrimeClassification;
   modus?: string | null;
   className?: string;
@@ -24,8 +24,15 @@ export const CaseClassificationBadges: React.FC<CaseClassificationBadgesProps> =
     normalizedCategory !== 'others' &&
     (!title || normalizedCategory !== title.trim().toLowerCase());
   const cleanModus = modus?.trim() || '';
+  const stageDisplay = (() => {
+    const raw = caseStage?.trim() || '';
+    if (!raw) return '';
+    const parts = raw.split(/\s*\|\s*/).map((s) => s.trim()).filter(Boolean);
+    if (parts.length <= 1) return raw;
+    return new Set(parts).size === 1 ? parts[0] : parts.join(' | ');
+  })();
 
-  if (!showCategory && !caseStage && !crimeClassification && !cleanModus) return null;
+  if (!showCategory && !stageDisplay && !crimeClassification && !cleanModus) return null;
 
   const formatClassificationLabel = (cls: CrimeClassification) => {
     if (cls === 'Index Crime') return 'Index';
@@ -40,15 +47,15 @@ export const CaseClassificationBadges: React.FC<CaseClassificationBadgesProps> =
           {category}
         </span>
       )}
-      {showCategory && (caseStage || crimeClassification || cleanModus) && (
+      {showCategory && (stageDisplay || crimeClassification || cleanModus) && (
         <span className="text-slate-300 dark:text-slate-600">•</span>
       )}
-      {caseStage && (
+      {stageDisplay && (
         <span className="font-semibold text-indigo-600 dark:text-indigo-400 whitespace-nowrap">
-          {caseStage}
+          {stageDisplay}
         </span>
       )}
-      {caseStage && (crimeClassification || cleanModus) && (
+      {stageDisplay && (crimeClassification || cleanModus) && (
         <span className="text-slate-300 dark:text-slate-600">•</span>
       )}
       {crimeClassification && (

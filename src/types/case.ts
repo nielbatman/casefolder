@@ -81,7 +81,7 @@ export interface CaseRecord {
   barangay?: string; // e.g., 'Brgy. 176 Bagong Silang', 'Brgy. 81 Monumento'
   incident_location?: string;
   status: CaseStatus;
-  case_stage?: CaseStage;
+  case_stage?: CaseStage | string;
   crime_classification?: CrimeClassification;
   modus?: string | null;
   priority?: CasePriority;
